@@ -1,5 +1,7 @@
 # Espalier
 
+![Espalier's canvas for one project: eight worktrees with their agents' status, the files one finished agent changed with a commit button, open pull requests with their checks, and Claude Code running in a terminal.](design/app.webp)
+
 A light Windows desktop app for watching many git worktrees at once. Each repository view is a card on one canvas: put a Changes card for every worktree your AI agents use side by side, open diffs next to them, and keep a graph or the pull request list in view.
 
 Built with [Tauri](https://tauri.app/). It runs your installed `git` and `gh`, so it behaves like your terminal and stores no tokens.
