@@ -1,0 +1,180 @@
+/* Espalier UI kit: looks for the Base UI parts in src/ui/kit. Uses only theme.css tokens. */
+:root { --k-ease: cubic-bezier(.2, .8, .2, 1); --k-fast: 120ms; --k-med: 160ms; }
+
+/* layers: popups sit above the board, floats and each other in open order */
+.k-layer { z-index: 50; outline: none; }
+
+/* text buttons */
+.k-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 28px; padding: 0 12px; border-radius: var(--r-ctl); border: 1px solid transparent;
+  font: 500 13px/1 var(--font); white-space: nowrap; cursor: pointer; user-select: none;
+  transition: background-color var(--k-fast) ease-out, border-color var(--k-fast) ease-out, color var(--k-fast) ease-out, box-shadow var(--k-fast) ease-out;
+}
+.k-btn.k-sm { height: 24px; padding: 0 8px; font-size: 12px; }
+.k-btn svg { flex: none; }
+.k-primary { background: var(--accent-fill); color: var(--accent-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 1px 2px rgba(0,0,0,.12); }
+.k-primary:hover { background: color-mix(in srgb, var(--accent-fill) 88%, var(--text)); }
+.k-primary:active { background: color-mix(in srgb, var(--accent-fill) 80%, var(--text)); }
+.k-secondary { background: var(--raised); border-color: var(--line); color: var(--text); box-shadow: 0 1px 1px rgba(0,0,0,.04); }
+.k-secondary:hover { background: var(--hover); }
+.k-secondary:active, .k-secondary[data-popup-open] { background: var(--active); }
+.k-ghost { background: transparent; color: var(--text-2); }
+.k-ghost:hover { background: var(--hover); color: var(--text); }
+.k-ghost:active, .k-ghost[data-popup-open] { background: var(--active); color: var(--text); }
+.k-btn.k-danger { background: var(--danger-fill); color: var(--danger-ink); }
+.k-btn.k-danger:hover { background: color-mix(in srgb, var(--danger-fill) 88%, var(--text)); }
+.k-btn:disabled { opacity: .5; cursor: default; pointer-events: none; }
+
+/* icon buttons */
+.k-ibtn {
+  display: inline-grid; place-items: center; flex: none; padding: 0;
+  border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--text-2); cursor: pointer;
+  transition: background-color var(--k-fast) ease-out, color var(--k-fast) ease-out;
+}
+.k-ibtn.k-s28 { width: 28px; height: 28px; }
+.k-ibtn.k-s24 { width: 24px; height: 24px; }
+.k-ibtn:hover { background: var(--hover); color: var(--text); }
+.k-ibtn:active, .k-ibtn[data-popup-open] { background: var(--active); color: var(--text); }
+.k-ibtn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.k-ibtn.k-danger:hover { color: var(--del); background: color-mix(in srgb, var(--del) 12%, transparent); }
+.k-ibtn:disabled { opacity: .45; cursor: default; background: transparent; }
+
+/* one focus ring for every kit control */
+.k-btn:focus-visible, .k-ibtn:focus-visible, .k-switch:focus-visible, .k-tab:focus-visible, .k-seg-btn:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--r-ctl);
+}
+.k-switch:focus-visible { border-radius: 999px; }
+
+/* keyboard hints */
+.k-kbd, .k-tip kbd {
+  font: 11px/16px var(--font); padding: 0 5px; border-radius: 4px; white-space: nowrap;
+}
+.k-kbd { color: var(--text-3); border: 1px solid var(--line); background: var(--card); }
+
+/* tooltips: inverted so they read as transient */
+.k-tip {
+  display: flex; align-items: center; gap: 8px; max-width: 320px; padding: 5px 8px; border-radius: 6px;
+  background: var(--text); color: var(--canvas); font: 12px/1.35 var(--font);
+  box-shadow: var(--shadow); transform-origin: var(--transform-origin); z-index: 60;
+  transition: opacity var(--k-fast) ease-out, transform var(--k-fast) ease-out;
+}
+.k-tip kbd { color: inherit; opacity: .7; border: 1px solid currentColor; }
+.k-tip[data-starting-style], .k-tip[data-ending-style] { opacity: 0; transform: scale(.96); }
+.k-tip[data-instant] { transition: none; }
+
+/* menus, select lists and popovers */
+.k-menu, .k-pop {
+  min-width: 200px; max-height: var(--available-height); overflow: auto; outline: none;
+  background: var(--raised); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-float);
+  transform-origin: var(--transform-origin);
+  transition: opacity var(--k-med) var(--k-ease), transform var(--k-med) var(--k-ease);
+}
+.k-menu { padding: 4px; }
+.k-pop { padding: 12px; }
+.k-menu[data-starting-style], .k-menu[data-ending-style], .k-pop[data-starting-style], .k-pop[data-ending-style] { opacity: 0; transform: scale(.97); }
+.k-menu[data-ending-style] { transition-duration: var(--k-fast); }
+.k-mi {
+  display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  height: 28px; padding: 0 8px; border-radius: 5px; color: var(--text); cursor: default; outline: none;
+  white-space: nowrap; user-select: none;
+}
+.k-mi > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
+.k-mi-ic { color: var(--text-2); }
+.k-mi[data-highlighted], .k-mi[data-popup-open] { background: var(--accent-soft); }
+.k-mi[data-highlighted] .k-mi-ic { color: var(--text); }
+.k-mi.k-danger, .k-mi.k-danger .k-mi-ic { color: var(--del); }
+.k-mi.k-danger[data-highlighted] { background: color-mix(in srgb, var(--del) 12%, transparent); }
+.k-mi[data-disabled] { color: var(--text-3); }
+.k-mi[data-disabled] .k-mi-ic { color: var(--text-3); opacity: .7; }
+.k-mi[data-disabled][data-highlighted] { background: var(--hover); }
+.k-msep { height: 1px; margin: 4px 6px; background: var(--line-soft); }
+
+/* select */
+.k-select { justify-content: space-between; min-width: 140px; padding: 0 8px 0 10px; font-weight: 400; }
+.k-select-ic { display: grid; color: var(--text-3); }
+.k-select-pop { min-width: var(--anchor-width); }
+.k-mi[data-selected] { font-weight: 600; }
+
+/* switch: a 36×20 track with a 24px tall hit area */
+.k-switch {
+  position: relative; flex: none; display: inline-flex; align-items: center; width: 36px; height: 20px; padding: 0; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--active);
+  transition: background-color var(--k-fast) ease-out, border-color var(--k-fast) ease-out;
+}
+.k-switch::before { content: ""; position: absolute; inset: -3px -1px; }
+.k-switch[data-checked] { background: var(--accent-fill); border-color: var(--accent-fill); }
+.k-thumb {
+  display: block; width: 14px; height: 14px; margin-left: 2px; border-radius: 50%;
+  background: var(--text-2); box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: translate var(--k-med) var(--k-ease), background-color var(--k-fast) ease-out;
+}
+.k-thumb[data-checked] { translate: 16px 0; background: #fff; }
+
+/* tabs */
+.k-tabs { position: relative; display: flex; gap: 2px; border-bottom: 1px solid var(--line-soft); }
+.k-tab {
+  height: 32px; padding: 0 10px; border: 0; background: transparent; color: var(--text-2); cursor: pointer;
+  font: 500 13px var(--font); display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r-ctl) var(--r-ctl) 0 0;
+  transition: color var(--k-fast) ease-out, background-color var(--k-fast) ease-out;
+}
+.k-tab:hover { color: var(--text); background: var(--hover); }
+.k-tab[data-active] { color: var(--text); }
+.k-tab-line {
+  position: absolute; bottom: -1px; left: var(--active-tab-left); width: var(--active-tab-width); height: 2px;
+  border-radius: 2px; background: var(--accent); transition: left var(--k-med) var(--k-ease), width var(--k-med) var(--k-ease);
+}
+
+/* segmented toggle group */
+.k-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--field); border: 1px solid var(--line); }
+.k-seg-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 24px; height: 24px; padding: 0 8px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: 500 12px var(--font); cursor: pointer;
+  transition: background-color var(--k-fast) ease-out, color var(--k-fast) ease-out, box-shadow var(--k-fast) ease-out;
+}
+.k-seg-btn:hover { color: var(--text); }
+.k-seg-btn[data-pressed] { background: var(--raised); color: var(--text); box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.12); }
+
+/* dialogs */
+.k-scrim { position: fixed; inset: 0; z-index: 50; background: var(--scrim); transition: opacity var(--k-med) ease-out; }
+.k-scrim[data-starting-style], .k-scrim[data-ending-style] { opacity: 0; }
+.k-dialog {
+  position: fixed; z-index: 51; left: 50%; top: 14vh; translate: -50% 0; display: flex; flex-direction: column;
+  width: min(var(--k-w), calc(100vw - 32px)); max-height: calc(100vh - 14vh - 32px);
+  background: var(--raised); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-float); outline: none;
+  transition: opacity var(--k-med) var(--k-ease), transform var(--k-med) var(--k-ease);
+}
+.k-dialog.palette { --k-w: 600px; top: 10vh; max-height: 70vh; overflow: hidden; }
+.k-dialog.k-sm { --k-w: 420px; } .k-dialog.k-md { --k-w: 560px; } .k-dialog.k-lg { --k-w: 760px; }
+.k-dialog[data-starting-style], .k-dialog[data-ending-style] { opacity: 0; transform: translateY(6px) scale(.985); }
+.k-dialog-head { display: flex; align-items: center; gap: 8px; padding: 14px 10px 6px 20px; }
+.k-dialog-title { flex: 1; margin: 0; font: 600 15px/1.3 var(--font); color: var(--text); }
+.k-dialog-head:only-child, .k-dialog-head:has(+ .k-dialog-foot) { padding-bottom: 10px; }
+.k-dialog-body { display: grid; gap: 12px; align-content: start; padding: 4px 20px 16px; overflow: auto; min-height: 0; color: var(--text-2); }
+.input.bad, .input.bad:focus-within { border-color: var(--del); box-shadow: 0 0 0 3px color-mix(in srgb, var(--del) 18%, transparent); }
+.k-field-error, .field > .k-field-error { color: var(--del); }
+.k-dialog-text { margin: 0; line-height: 1.5; white-space: pre-line; }
+.k-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line-soft); background: var(--card-head); border-radius: 0 0 12px 12px; }
+.k-files { margin: 0; padding: 6px 0; list-style: none; max-height: 168px; overflow: auto; border-radius: var(--r-ctl); background: var(--field); border: 1px solid var(--line-soft); }
+.k-files li { padding: 2px 10px; font: 12px/18px var(--mono); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-files .k-more { font-family: var(--font); color: var(--text-3); }
+
+/* toasts: Sonner injects its css after ours, so these selectors start at html to win */
+html [data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: var(--raised); --normal-bg-hover: var(--hover); --normal-border-hover: var(--line); --normal-border: var(--line); --normal-text: var(--text);
+  --success-bg: var(--raised); --success-border: var(--line); --success-text: var(--text);
+  --error-bg: var(--raised); --error-border: color-mix(in srgb, var(--del) 45%, var(--line)); --error-text: var(--text);
+  --border-radius: 10px; font-family: var(--font);
+}
+.k-toast { box-shadow: var(--shadow-float) !important; font-size: 13px; }
+.k-toast [data-icon] svg { color: var(--st-new); }
+.k-toast[data-type="error"] [data-icon] svg { color: var(--st-conflict); }
+html .k-toast[data-sonner-toast] [data-description] { color: var(--text-2); }
+html .k-toast[data-sonner-toast] [data-close-button] { left: auto; right: 0; transform: translate(35%, -35%); }
+.k-pre { margin: 0; max-height: 280px; overflow: auto; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--field); border: 1px solid var(--line-soft); font: 12px/1.5 var(--mono); color: var(--text); white-space: pre-wrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .k-btn, .k-ibtn, .k-tip, .k-menu, .k-pop, .k-switch, .k-thumb, .k-tab, .k-tab-line, .k-seg-btn, .k-scrim, .k-dialog { transition: none; }
+  .k-tip[data-starting-style], .k-tip[data-ending-style], .k-menu[data-starting-style], .k-menu[data-ending-style],
+  .k-pop[data-starting-style], .k-pop[data-ending-style], .k-dialog[data-starting-style], .k-dialog[data-ending-style] { transform: none; }
+}
+html .k-toast[data-sonner-toast] [data-button] { height: 24px; padding: 0 10px; border-radius: var(--r-ctl); background: var(--accent-fill); color: var(--accent-ink); font: 500 12px var(--font); }

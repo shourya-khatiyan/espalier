@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="t3"><title id="t3">Espalier logo, trellis cards</title>
+<rect width="64" height="64" rx="14" fill="#10151c"/>
+<g fill="none" stroke="#c89a62" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 54V16"/><path d="M32 26H21"/><path d="M32 40H43"/><path d="M32 26h9"/><path d="M32 40h-9"/></g>
+<g fill="#4cc38a"><rect x="8" y="19" width="13" height="14" rx="3.5"/><rect x="43" y="33" width="13" height="14" rx="3.5"/></g>
+<g fill="#2f7d5b"><rect x="41" y="19" width="13" height="14" rx="3.5"/><rect x="10" y="33" width="13" height="14" rx="3.5"/></g>
+<circle cx="32" cy="12" r="4.5" fill="#4cc38a"/>
+</svg>

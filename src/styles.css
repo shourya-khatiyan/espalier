@@ -1,0 +1,46 @@
+:root {
+  /* v1 names, kept until each card moves to the theme.css tokens */
+  --bg: var(--canvas); --panel: var(--card); --muted: var(--text-3);
+  --added: var(--add); --modified: var(--mod); --deleted: var(--del);
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 13px/1.4 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+#root { display: flex; flex-direction: column; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:where(button) { background: var(--raised); border: 1px solid var(--line); border-radius: 3px; padding: 3px 10px; cursor: pointer; }
+:where(button:hover:not(:disabled)) { background: var(--hover); }
+:where(button:disabled) { opacity: .5; cursor: default; }
+:where(button.primary) { background: var(--accent-fill); color: var(--accent-ink); }
+:where(button.icon) { background: none; border: none; padding: 0 5px; font-size: 14px; }
+:where(input, select, textarea) { background: var(--field); border: 1px solid var(--line); border-radius: 3px; padding: 4px 6px; }
+:focus-visible { outline: 1px solid #3794ff; outline-offset: -1px; }
+.spacer { flex: 1; }
+.canvas { flex: 1; position: relative; }
+.card-body { flex: 1; min-height: 0; overflow: auto; user-select: text; }
+.muted { color: var(--muted); padding: 0 10px; }
+.error { color: var(--deleted); padding: 0 10px; white-space: pre-wrap; }
+.end { justify-content: flex-end; }
+/* resize edges and corners are invisible; only the cursor shows them */
+.react-flow__resize-control { border-color: transparent !important; z-index: 6; }
+.react-flow__resize-control.handle { opacity: 0; width: calc(12px / var(--z, 1)); height: calc(12px / var(--z, 1)); }
+/* edges are 1px lines that vanish when zoomed out: give them an 8px grab area at any zoom */
+.react-flow__resize-control.line.left, .react-flow__resize-control.line.right { width: calc(8px / var(--z, 1)); }
+.react-flow__resize-control.line.top, .react-flow__resize-control.line.bottom { height: calc(8px / var(--z, 1)); }
+/* at icon zoom a card is only an icon: no resizing */
+.far .react-flow__resize-control { display: none; }
+.note { color: var(--muted); padding: 0 10px; white-space: pre-wrap; max-height: 120px; overflow: auto; font-size: 12px; }
+.form { display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; }
+.form label { display: flex; flex-direction: column; gap: 2px; }
+.small { font-size: 11px; }
+.graph { position: relative; }
+.graph-lines { flex: none; overflow: visible; }
+.card-head select { max-width: 160px; padding: 1px 4px; }
+:where(button.link) { background: none; border: none; padding: 0; color: #3794ff; font-size: 11px; }
+:where(button.link:hover) { text-decoration: underline; background: none !important; }
+.fresh { color: #3794ff; font-size: 9px; flex: none; }
+:where(button.link.more) { display: block; margin: 4px 0 4px 30px; }
+
+/* a Terminal card is all terminal */
+.card-body.term-only { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.card-body.term-only .term-panel { flex: 1; border-top: 0; }

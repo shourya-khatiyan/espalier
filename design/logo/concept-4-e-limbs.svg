@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="t">
+  <title id="t">Espalier: a trained tree whose trunk and three limbs form the letter E</title>
+  <rect width="64" height="64" rx="14" fill="#1d211e"/>
+  <g fill="none" stroke="#b58c63" stroke-width="4.5" stroke-linecap="round">
+    <path d="M21 56V22q0-6 6-6h12"/>
+    <path d="M21 38q0-6 6-6h6"/>
+    <path d="M21 54q0-6 6-6h12"/>
+  </g>
+  <rect x="39" y="10.5" width="14" height="11" rx="3.5" fill="#9cb08a"/>
+  <rect x="33" y="26.5" width="12" height="11" rx="3.5" fill="#61805f"/>
+  <rect x="39" y="42.5" width="14" height="11" rx="3.5" fill="#9cb08a"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="t1"><title id="t1">Espalier logo, cordon</title>
+<rect width="64" height="64" rx="14" fill="#10151c"/>
+<g stroke="#2a3a33" stroke-width="1"><path d="M12 14v38M22 14v38M42 14v38M52 14v38"/></g>
+<g fill="none" stroke="#c89a62" stroke-width="4" stroke-linecap="round"><path d="M32 54V14"/><path d="M14 22h36M14 34h36M14 46h36"/></g>
+<g fill="#4cc38a"><circle cx="14" cy="22" r="4"/><circle cx="50" cy="22" r="4"/><circle cx="14" cy="34" r="4"/><circle cx="50" cy="34" r="4"/><circle cx="14" cy="46" r="4"/><circle cx="50" cy="46" r="4"/><circle cx="32" cy="12" r="4.5"/></g>
+</svg>
