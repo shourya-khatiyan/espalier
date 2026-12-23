@@ -114,6 +114,15 @@ npm test
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
+## Code signing policy
+
+Signing is being set up, so today's installer is not signed yet. Once the project is accepted: free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- **What gets signed:** only installers that [GitHub Actions](.github/workflows/build.yml) builds from a version tag in this repository.
+- **Authors, reviewers and approvers:** [shourya khatiyan](https://github.com/shourya-khatiyan). Changes from anyone else are reviewed before they are merged, and every release is approved by hand.
+- **Privacy:** Espalier has no accounts, no tracking and no server of its own. It reaches the network itself only through your own `git` and `gh`, to the remotes of repositories you open: when you ask it to, while a pull request card is open, and for the background fetch, which you can turn off in Settings. Links open in your browser when you click them, and programs you run in a terminal card use the network as they always do.
+- **Uninstall:** Windows Settings > Apps > Installed apps (Windows 11) or Apps & features (Windows 10) > espalier.
+
 ## Where things are stored
 
 - Boards, discard backups and `prefs.json` (tray, login start, hotkey, alert pause, done? time, seen tips): `%APPDATA%\dev.espalier.app\`.
