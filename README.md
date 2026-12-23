@@ -1,6 +1,6 @@
 # Espalier
 
-![Espalier's canvas for one project: eight worktrees with their agents' status, the files one finished agent changed with a commit button, open pull requests with their checks, and Claude Code running in a terminal.](design/app.webp)
+![Three projects on one Espalier canvas: storefront, mobile-app and payments-api. Each shows its worktrees with their agents' status, the files one agent changed, open pull requests and an AI agent running in a terminal. A history card and a diff card sit beside them.](design/app.webp)
 
 A light Windows desktop app for watching many git worktrees at once. Each repository view is a card on one canvas: put a Changes card for every worktree your AI agents use side by side, open diffs next to them, and keep a graph or the pull request list in view.
 
