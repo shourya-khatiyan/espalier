@@ -53,4 +53,12 @@ describe("applyGroups", () => {
     const a = pos(list, "a");
     expect(a.x >= 416 || a.y >= 276).toBe(true);
   });
+
+  it("keeps the canvas from taking mouse presses on a repo group's locked cards, so their menus open", () => {
+    const top = group("g", 0, 0);
+    const list = applyGroups([toGroupNode({ ...top, repo: { id: "r", name: "r", path: "C:/r" } }), toNode(card("a", 16, 52, 300, 200, "g"))]);
+    const locked = list.find((n) => n.id === "a")!;
+    expect(locked.draggable).toBe(false);
+    expect(locked.className?.split(" ")).toContain("nopan");
+  });
 });

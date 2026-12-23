@@ -64,11 +64,12 @@ export function applyGroups(list: BoardNode[], anchor?: string): BoardNode[] {
     const moves = settle(kids.map((k) => ({ id: k.id, ...k.position, ...size(k) })), anchor ? [anchor] : [], GROUP_GAP);
     kids = kids.map((k) => ({ ...k, position: moves.get(k.id) ?? k.position }));
     const collapsed = g.data.group.collapsed;
-    // cards of a repo group sit in fixed slots: they cannot be dragged or resized on their own
+    // cards of a repo group sit in fixed slots: they cannot be dragged or resized on their own;
+    // React Flow marks only draggable cards "nopan", without it the canvas takes the mouse press that opens a menu
     const fixed = Boolean(g.data.group.repo);
     const hidden = collapsed || Boolean(g.data.missing);
     for (const k of kids) {
-      placed.set(k.id, { ...k, className: fixed ? "in-group in-repo" : "in-group", draggable: !fixed, hidden, data: { card: { ...k.data.card, groupId: g.id } } });
+      placed.set(k.id, { ...k, className: fixed ? "in-group in-repo nopan" : "in-group", draggable: !fixed, hidden, data: { card: { ...k.data.card, groupId: g.id } } });
     }
     const w = g.data.missing ? MISSING_W : kids.length ? Math.max(...kids.map((k) => k.position.x + size(k).w)) + GROUP_PAD : EMPTY_GROUP.w;
     const h = kids.length ? Math.max(...kids.map((k) => k.position.y + size(k).h)) + GROUP_PAD : EMPTY_GROUP.h;
