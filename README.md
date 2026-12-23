@@ -120,6 +120,10 @@ cargo test --manifest-path src-tauri/Cargo.toml
 - Other settings, recent repositories, commit message drafts and history, and the minimap choice: the app's local storage.
 - Pull request diffs fetch into `refs/espalier/pr/<number>/` in your repository. Delete them with `git for-each-ref --format="delete %(refname)" refs/espalier | git update-ref --stdin`.
 
+## Made by
+
+[shourya khatiyan](https://github.com/shourya-khatiyan)
+
 ## Licence
 
 MIT
