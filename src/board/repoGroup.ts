@@ -58,6 +58,12 @@ export function findRepoGroup(boards: SavedBoards, repoPath: string, current: st
   return null;
 }
 
+/** The board and group to show a worktree on: the one on board `current` when there is one, else the first.
+ * `boards` are [board, group] pairs and must not be empty. */
+export function pickBoard(boards: [string, string][], current: string): [string, string] {
+  return boards.find(([b]) => b === current) ?? boards[0];
+}
+
 /** The repository a plain group could become a repo group for: the one of its Worktrees card. Null for a repo
  * group already, or a group without a Worktrees card. `cards` are the group's cards. */
 export function convertible(group: Group, cards: Card[]): string | null {

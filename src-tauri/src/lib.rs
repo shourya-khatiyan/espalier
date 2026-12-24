@@ -56,6 +56,8 @@ pub fn show_main(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         if build_main(&app).is_err() {
+            // no window will collect them, so stop holding events
+            take_pending();
             return;
         }
         std::thread::sleep(PENDING_WAIT);

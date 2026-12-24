@@ -18,8 +18,8 @@ export function NeedStrip({ cards, onJump, onFocus }: { cards: Card[]; onJump: (
   if (!list.length) return null;
   const rest = list.length - SHOWN;
   return (
-    <div className="needstrip" role="group" aria-label={`${list.length} need you`}>
-      <span className="needcount"><i aria-hidden />{list.length} need you</span>
+    <div className="needstrip" role="group" aria-label={`${list.length} need${list.length === 1 ? "s" : ""} you`}>
+      <span className="needcount"><i aria-hidden />{list.length} need{list.length === 1 ? "s" : ""} you</span>
       {list.slice(0, SHOWN).map((item) => (
         <Tooltip key={item.key} label={`${item.label} ${WHY[item.tone]}. Click to show it.`}>
           <button type="button" className={`needchip ${item.tone}`} onClick={() => (item.cardId ? onJump(item.cardId) : onFocus(item.worktree!))}>

@@ -237,11 +237,11 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         .tooltip("Espalier")
         .menu(&native_menu(app, &model)?)
         // windows: left-click opens the window and right-click the menu; macOS: any click opens the menu
-        .show_menu_on_left_click(cfg!(target_os = "macos"))
+        .show_menu_on_left_click(crate::platform::tray_menu_on_left_click())
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event
-                && cfg!(windows)
+                && crate::platform::tray_click_opens_window()
             {
                 crate::show_main(tray.app_handle());
             }

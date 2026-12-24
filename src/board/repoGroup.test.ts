@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Card, Group, SavedBoards, WtView } from "../types";
 import { readBoards } from "./boardStore";
-import { convertible, findRepoGroup, layoutRepoGroup, SLOT_MIN, slotOf, spotWorktree, type Slot } from "./repoGroup";
+import { convertible, findRepoGroup, pickBoard, layoutRepoGroup, SLOT_MIN, slotOf, spotWorktree, type Slot } from "./repoGroup";
 import type { Rect } from "./guides";
 
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -82,5 +82,13 @@ describe("old boards", () => {
     const got = readBoards({ current: "B", boards: [{ name: "B", cards: [card("pr", { groupId: "g" })], groups: [g] }] });
     expect(got?.boards[0].groups).toEqual([g]);
     expect(got?.boards[0].cards[0].groupId).toBe("g");
+  });
+});
+
+describe("pickBoard", () => {
+  it("prefers the current board, else the first", () => {
+    const boards: [string, string][] = [["a", "1"], ["b", "2"]];
+    expect(pickBoard(boards, "b")).toEqual(["b", "2"]);
+    expect(pickBoard(boards, "z")).toEqual(["a", "1"]);
   });
 });

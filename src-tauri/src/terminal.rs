@@ -241,7 +241,11 @@ impl Terminals {
             }
         })?;
         let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
-        self.open.lock().unwrap().insert(id, Entry { card: card.to_string(), session, sink, ended });
+        let mut open = self.open.lock().unwrap();
+        // this card's ended shells are done with
+        open.retain(|_, e| e.card != card || !e.ended.load(Ordering::SeqCst));
+        open.insert(id, Entry { card: card.to_string(), session, sink, ended });
+        drop(open);
         Ok(Opened { id, replay: Vec::new() })
     }
 

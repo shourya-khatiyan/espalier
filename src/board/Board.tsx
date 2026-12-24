@@ -30,7 +30,7 @@ import { loadPrefs, markTip, usePrefs } from "./prefs";
 import { nextTip } from "./tips";
 import { Welcome } from "./Welcome";
 import {
-  baseName, convertible, findRepoGroup, layoutRepoGroup, missingSlots, recentRepos, rememberRepo, REPO_GROUP_SIZE,
+  baseName, convertible, findRepoGroup, pickBoard, layoutRepoGroup, missingSlots, recentRepos, rememberRepo, REPO_GROUP_SIZE,
   repoGroupCards, slotOf, spotWorktree, type Slot,
 } from "./repoGroup";
 import { useSettings } from "./settings";
@@ -441,7 +441,7 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
           const card = nodesNow.current.find((n) => isCardNode(n) && n.data.card.kind === "changes" && n.data.card.worktree === worktree);
           return card ? pulse(card.id) : undefined;
         }
-        const [board, group] = v.boards.find(([b]) => b === boardName.current) ?? v.boards[0];
+        const [board, group] = pickBoard(v.boards, boardName.current);
         if (board !== boardName.current) switchRef.current(board);
         // being shown does not count as seen
         setNodes((list) => {
@@ -642,24 +642,30 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
   // the tray, a notification and a second launch (`espalier <folder>`) send events; ones sent while the window was
   // being rebuilt wait in Rust until the page asks for them
   const [focusAsked, setFocusAsked] = useState(0);
-  useEffect(() => {
-    if (!saved) return;
-    const handle = (name: string, payload: unknown) => {
-      if (name === "open-folder") void actions.openRepoGroup(String(payload));
+  const early = useRef<[string, unknown][]>([]);
+  const handler = useRef<(name: string, payload: unknown) => void>(() => {});
+  handler.current = (name, payload) => {
+      if (!saved) early.current.push([name, payload]);
+      else if (name === "open-folder") void actions.openRepoGroup(String(payload));
       else if (name === "focus-worktree") {
         pendingFocus.request(String(payload));
         setFocusAsked((n) => n + 1);
       } else if (name === "open-palette") setPanel("repos");
-    };
+  };
+  useEffect(() => {
+    if (saved) early.current.splice(0).forEach(([name, payload]) => handler.current(name, payload));
+  }, [saved === null]);
+  useEffect(() => {
+    const handle = (name: string, payload: unknown) => handler.current(name, payload);
     api.takeOpenRequest().then((path) => void (path && handle("open-folder", path)));
     api.takePendingEvents().then((events) => events.forEach(([name, payload]) => handle(name, payload)), () => {});
     const stops = ["open-folder", "focus-worktree", "open-palette"].map((name) => listen(name, (e) => handle(name, e.payload)));
     // a folder dropped on the window opens its repo group
     stops.push(getCurrentWebview().onDragDropEvent((e) => {
-      if (e.payload.type === "drop") e.payload.paths.forEach((p) => void actions.openRepoGroup(p));
+      if (e.payload.type === "drop") e.payload.paths.forEach((p) => handle("open-folder", p));
     }));
     return () => stops.forEach((stop) => void stop.then((f) => f()));
-  }, [saved === null, actions]);
+  }, []);
 
   // a worktree asked for before the board and the tracker were loaded is shown once they are
   const trackerReady = useTrackerReady();
