@@ -17,7 +17,7 @@ export type BoardActions = {
   /** The theme on screen, for parts that draw their own colours (the diff editor). */
   theme: "dark" | "light";
   /** Groups on the board with the name shown for each, and the repository when all their cards share one. */
-  groups: { id: string; name: string; repoPath?: string }[];
+  groups: { id: string; name: string; repoPath?: string; repo?: boolean }[];
   /** The group card `id` is in, if any. */
   groupOf: (id: string) => string | undefined;
   /** Moves a card into a group (into its free space), into a new group, or out of its group (`null`). */

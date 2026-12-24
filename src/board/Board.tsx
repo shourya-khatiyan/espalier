@@ -201,11 +201,11 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
 
   /** Adds `card` where it covers nothing. In a group: the free space nearest `beside` (or the group's
    * first free spot). On the board: right of `beside`, else below it, else the nearest free spot;
-   * with no `beside`, right of everything. */
-  const place = useCallback((list: BoardNode[], card: Omit<Card, "x" | "y">, beside?: BoardNode) => {
+   * with no `beside`, right of everything. `into` puts it inside a repo group too. */
+  const place = useCallback((list: BoardNode[], card: Omit<Card, "x" | "y">, beside?: BoardNode, into = false) => {
     const size = { w: card.w, h: card.h };
-    // a repo group's slots are fixed, so cards opened from it go beside it
-    const group = card.groupId ? list.find((n): n is GroupNode => n.id === card.groupId && isGroupNode(n) && !n.data.group.repo) : undefined;
+    // a repo group's slots are fixed, so cards opened from it go beside it, unless it was picked to add into
+    const group = card.groupId ? list.find((n): n is GroupNode => n.id === card.groupId && isGroupNode(n) && (into || !n.data.group.repo)) : undefined;
     let at: { x: number; y: number };
     if (group) {
       const near = beside?.parentId === group.id ? { x: beside.position.x + (beside.width ?? 0) + GROUP_GAP, y: beside.position.y } : INSIDE;
@@ -229,9 +229,9 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
   }, []);
 
   // groups for menus, as text so the actions only change when a group's name or repository does
-  const groupKey = nodes.filter(isGroupNode).filter((g) => !g.data.group.repo).map((g) => {
+  const groupKey = nodes.filter(isGroupNode).map((g) => {
     const repos = [...new Set(g.data.cards.map((c) => c.repoPath))];
-    return [g.id, groupName(g.data.group, g.data.cards), repos.length === 1 ? repos[0] : ""].join("\t");
+    return [g.id, g.data.group.repo?.name ?? groupName(g.data.group, g.data.cards), g.data.group.repo?.path ?? (repos.length === 1 ? repos[0] : ""), g.data.group.repo ? "repo" : ""].join("\t");
   }).join("\n");
 
   const actions = useMemo<BoardActions>(() => {
@@ -244,7 +244,7 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
       setNodes((list) => {
         const beside = list.find((n) => n.id === from);
         // a card opened from a grouped card joins that group
-        return place(list, { ...card, id, w, h, groupId: card.groupId ?? beside?.parentId }, beside);
+        return place(list, { ...card, id, w, h, groupId: card.groupId ?? beside?.parentId }, beside, Boolean(card.groupId));
       });
     };
     const pulse = (id: string) => {
@@ -351,8 +351,8 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
           return place(list, { id, kind: "diff", repoId, repoName, repoPath, source: fromId, target, groupId: source.parentId ?? groupId, w, h }, source);
         }),
       groups: groupKey ? groupKey.split("\n").map((l) => {
-        const [id, name, repoPath] = l.split("\t");
-        return { id, name, repoPath: repoPath || undefined };
+        const [id, name, repoPath, repo] = l.split("\t");
+        return { id, name, repoPath: repoPath || undefined, repo: Boolean(repo) };
       }) : [],
       groupOf: (id) => nodesNow.current.find((n) => n.id === id)?.parentId,
       moveToGroup: (id, group) =>
