@@ -16,6 +16,7 @@ import { AddCardDialog } from "./AddCardDialog";
 import { useBackground } from "./useBackground";
 import { Icon } from "../ui/Icon";
 import { alert, askName, Button, confirm, Dialog, toast } from "../ui/kit";
+import { coalesce } from "../cards/logic/coalesce";
 import { nextStep, summarize } from "../cards/summarize";
 import type { Theme } from "../ui/theme";
 import { GRID, tidy } from "./tidy";
@@ -587,14 +588,17 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
   }, [setNodes]);
 
   const latest = useRef<SavedBoards | null>(null);
+  // one save at a time, always of the newest boards, so an older save never lands last
+  const save = useMemo(() => coalesce(async () => {
+    if (latest.current && !savingOff.current) await api.saveBoards(latest.current);
+  }), []);
   useEffect(() => {
     if (!saved) return;
     const cards = nodes.filter(isCardNode).map(toCard);
     const groups = nodes.filter(isGroupNode).map(toGroup);
     const next = { ...saved, boards: saved.boards.map((b) => (b.name === saved.current ? { ...b, cards, groups } : b)) };
     latest.current = next;
-    if (savingOff.current) return;
-    const timer = setTimeout(() => api.saveBoards(next).catch(() => {}), 500);
+    const timer = setTimeout(save, 500);
     return () => clearTimeout(timer);
   }, [nodes, saved]);
 
@@ -674,14 +678,20 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
     if (path) actions.focusWorktree(path);
   }, [focusAsked, saved === null, trackerReady]);
 
-  // the first close to the tray says where the app went, then hides the window
+  // closing saves the last edits first; the first close to the tray (`payload`) also says where the app went
   useEffect(() => {
     let hiding = false;
-    const stop = listen("close-requested", () => {
+    const stop = listen<boolean>("close-requested", async ({ payload }) => {
       if (hiding) return;
       hiding = true;
-      toast.note("Espalier is still running in the tray. Quit from the tray menu.");
-      setTimeout(() => void api.hideWindow().catch(() => {}).finally(() => (hiding = false)), 2500);
+      const saving = save();
+      if (payload) {
+        toast.note("Espalier is still running in the tray. Quit from the tray menu.");
+        await new Promise((done) => setTimeout(done, 2500));
+      }
+      await saving;
+      await api.hideWindow().catch(() => {});
+      hiding = false;
     });
     return () => void stop.then((f) => f());
   }, []);

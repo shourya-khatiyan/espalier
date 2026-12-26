@@ -421,12 +421,14 @@ pub async fn load_boards(app: AppHandle) -> Result<serde_json::Value, AppError> 
     .await
 }
 
-/// Saves all boards.
+/// Saves all boards. The page saves one at a time, so the tracker always gets the newest groups last.
 #[tauri::command]
 pub async fn save_boards(app: AppHandle, boards: serde_json::Value) -> Result<(), AppError> {
     blocking(move || {
         crate::store::save_boards(&data_dir(&app)?, &boards)?;
-        app.state::<Tracker>().reload(&boards);
+        app.state::<Tracker>().set_groups(&boards);
+        // listing runs git for every repository, which a save (and closing the window) should not wait for
+        std::thread::spawn(move || app.state::<Tracker>().relist());
         Ok(())
     })
     .await
@@ -501,10 +503,19 @@ pub fn take_pending_events() -> Vec<(String, serde_json::Value)> {
     crate::take_pending()
 }
 
-/// Hides the window to the tray after the front end showed its one-time note, and remembers the note was seen.
+/// Finishes a close once the page has saved: hides the window to the tray and remembers the tray note was seen,
+/// or quits when "close to tray" is off. Does nothing when the window was shown again meanwhile.
 #[tauri::command(async)]
 pub fn hide_window(app: AppHandle) -> Result<(), AppError> {
-    let mut tips = get_prefs(app.state()).tips_seen;
+    if !crate::take_close() {
+        return Ok(());
+    }
+    let prefs = get_prefs(app.state());
+    if !prefs.close_to_tray {
+        app.exit(0);
+        return Ok(());
+    }
+    let mut tips = prefs.tips_seen;
     if !tips.iter().any(|t| t == "tray") {
         tips.push("tray".into());
         apply_prefs(&app, &serde_json::json!({ "tips_seen": tips }))?;

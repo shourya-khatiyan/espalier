@@ -145,11 +145,17 @@ impl Tracker {
 
     /// Reads the repo groups from a new boards file and re-lists their worktrees.
     pub fn reload(&self, boards: &Value) {
-        self.lock().groups = repo_groups(boards);
+        self.set_groups(boards);
         self.relist();
     }
 
+    /// Reads the repo groups from a new boards file; their worktrees stay as they were until `relist`.
+    pub fn set_groups(&self, boards: &Value) {
+        self.lock().groups = repo_groups(boards);
+    }
+
     /// Re-lists the worktrees of every repo group. A folder that is missing or not a repo is skipped.
+    /// Drops its result when the groups changed meanwhile: whoever changed them lists again.
     pub fn relist(&self) {
         let groups = self.lock().groups.clone();
         let mut repos: Vec<Repo> = Vec::new();
@@ -178,6 +184,9 @@ impl Tracker {
         }
         let now = Instant::now();
         let mut inner = self.lock();
+        if inner.groups != groups {
+            return;
+        }
         // worktrees never counted get a count on the next tick
         for (path, _, _) in repos.iter().flat_map(|r| &r.worktrees) {
             inner.recount.entry(path.clone()).or_insert((now.checked_sub(RECOUNT_GAP).unwrap_or(now), true));
