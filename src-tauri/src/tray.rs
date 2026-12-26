@@ -5,7 +5,7 @@ use crate::tracker::{need_count, Tracker, WtState, WtView};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::image::Image;
-use tauri::menu::{CheckMenuItem, IconMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, IconMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::{Action, ActionType, NotificationExt};
@@ -18,9 +18,9 @@ const ALERT_EVERY: Duration = Duration::from_secs(15);
 #[derive(Debug, Clone, PartialEq)]
 pub enum TrayEntry {
     Header(String),
-    RepoLabel(String),
     Worktree { path: String, label: String, detail: String, state: WtState },
     Sep,
+    Repo { label: String, items: Vec<TrayEntry> },
     Action { id: &'static str, label: String, accel: Option<String>, checked: Option<bool> },
 }
 
@@ -47,29 +47,73 @@ fn wt_label(v: &WtView) -> String {
     v.branch.clone().unwrap_or_else(|| v.path.rsplit(['/', '\\']).next().unwrap_or(&v.path).to_string())
 }
 
-/// The tray menu for these worktrees and settings: a header, each repo's worktrees, then the actions.
+/// How many active worktrees are listed above the repositories.
+const ACTIVE_MAX: usize = 10;
+
+/// A worktree's state in words.
+fn detail(v: &WtView) -> String {
+    match v.state {
+        WtState::Done => format!("done? · {}", files(v.changed)),
+        WtState::New => "new".into(),
+        WtState::Working => "working".into(),
+        WtState::Changes => format!("changes · {}", files(v.changed)),
+        WtState::Quiet => "quiet".into(),
+    }
+}
+
+/// "1 needs you · 1 working · 10 quiet" for one repository's worktrees.
+fn summary(views: &[&WtView]) -> String {
+    let count = |states: &[WtState]| views.iter().filter(|v| states.contains(&v.state)).count();
+    let needs = count(&[WtState::Done, WtState::New]);
+    let parts = [
+        (needs, if needs == 1 { "needs you" } else { "need you" }),
+        (count(&[WtState::Working]), "working"),
+        (count(&[WtState::Changes]), "changed"),
+        (count(&[WtState::Quiet]), "quiet"),
+    ];
+    parts.iter().filter(|(n, _)| *n > 0).map(|(n, word)| format!("{n} {word}")).collect::<Vec<_>>().join(" · ")
+}
+
+/// The tray menu for these worktrees and settings: a header, the active worktrees (needs you, then
+/// working, then changed), one submenu per repository with all its worktrees, then the actions.
 pub fn menu_model(views: &[WtView], prefs: &Prefs) -> Vec<TrayEntry> {
     let n = need_count(views);
-    let mut out = vec![TrayEntry::Header(format!("Espalier · {n} {} you", if n == 1 { "needs" } else { "need" }))];
-    let mut repo: Option<&str> = None;
-    for v in views {
-        if repo != Some(v.repo_path.as_str()) {
-            out.push(TrayEntry::RepoLabel(v.repo_name.clone()));
-            repo = Some(&v.repo_path);
-        }
-        let detail = match v.state {
-            WtState::Done => format!("done? · {}", files(v.changed)),
-            WtState::New => "new".into(),
-            WtState::Working => "working".into(),
-            WtState::Changes => format!("changes · {}", files(v.changed)),
-            WtState::Quiet => "quiet".into(),
-        };
-        out.push(TrayEntry::Worktree { path: v.path.clone(), label: wt_label(v), detail, state: v.state });
+    let header = match n {
+        0 => "Espalier · nothing needs you".to_string(),
+        1 => "Espalier · 1 needs you".to_string(),
+        _ => format!("Espalier · {n} need you"),
+    };
+    let mut out = vec![TrayEntry::Header(header)];
+    let entry = |v: &WtView, detail: String| TrayEntry::Worktree { path: v.path.clone(), label: wt_label(v), detail, state: v.state };
+    let rank = |s: WtState| match s {
+        WtState::Done | WtState::New => 0,
+        WtState::Working => 1,
+        WtState::Changes => 2,
+        WtState::Quiet => 3,
+    };
+    let mut active: Vec<&WtView> = views.iter().filter(|v| v.state != WtState::Quiet).collect();
+    active.sort_by_key(|v| rank(v.state));
+    out.extend(active.iter().take(ACTIVE_MAX).map(|v| entry(v, format!("{} · {}", v.repo_name, detail(v)))));
+    if !active.is_empty() {
+        out.push(TrayEntry::Sep);
     }
+    let mut repos: Vec<Vec<&WtView>> = Vec::new();
+    for v in views {
+        match repos.iter_mut().find(|r| r[0].repo_path == v.repo_path) {
+            Some(r) => r.push(v),
+            None => repos.push(vec![v]),
+        }
+    }
+    out.extend(repos.iter().map(|r| TrayEntry::Repo {
+        label: format!("{}\t{}", r[0].repo_name, summary(r)),
+        items: r.iter().map(|v| entry(v, detail(v))).collect(),
+    }));
     let action = |id, label: &str, accel: Option<String>, checked| TrayEntry::Action { id, label: label.into(), accel, checked };
     let pause = if prefs.paused(now_ms()) { "Resume alerts" } else { "Pause alerts for 1 hour" };
+    if !views.is_empty() {
+        out.push(TrayEntry::Sep);
+    }
     out.extend([
-        TrayEntry::Sep,
         action("open", "Open Espalier", Some(prefs.hotkey.clone()), None),
         action("open_repo", "Open repo…", None, None),
         action("pause", pause, None, None),
@@ -131,25 +175,37 @@ fn current_prefs(app: &AppHandle) -> Prefs {
     app.state::<Mutex<Prefs>>().lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
+/// One model line as a native menu item.
+fn native_item(app: &AppHandle, entry: &TrayEntry) -> tauri::Result<Box<dyn IsMenuItem<tauri::Wry>>> {
+    Ok(match entry {
+        TrayEntry::Header(text) => Box::new(MenuItem::new(app, text, false, None::<&str>)?),
+        // a tab right-aligns the state, like a shortcut
+        TrayEntry::Worktree { path, label, detail, state } => {
+            Box::new(IconMenuItem::with_id(app, format!("wt:{path}"), format!("{label}\t{detail}"), true, Some(state_dot(*state)), None::<&str>)?)
+        }
+        TrayEntry::Repo { label, items } => {
+            let sub = Submenu::new(app, label, true)?;
+            for item in items {
+                sub.append(native_item(app, item)?.as_ref())?;
+            }
+            Box::new(sub)
+        }
+        TrayEntry::Sep => Box::new(PredefinedMenuItem::separator(app)?),
+        TrayEntry::Action { id, label, accel, checked } => {
+            let text = accel.as_ref().map_or(label.clone(), |a| format!("{label}\t{a}"));
+            match checked {
+                Some(on) => Box::new(CheckMenuItem::with_id(app, *id, text, true, *on, None::<&str>)?),
+                None => Box::new(MenuItem::with_id(app, *id, text, true, None::<&str>)?),
+            }
+        }
+    })
+}
+
 /// Builds the native menu from the model.
 fn native_menu(app: &AppHandle, model: &[TrayEntry]) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::new(app)?;
     for entry in model {
-        match entry {
-            TrayEntry::Header(text) | TrayEntry::RepoLabel(text) => menu.append(&MenuItem::new(app, text, false, None::<&str>)?)?,
-            // a tab right-aligns the state, like a shortcut
-            TrayEntry::Worktree { path, label, detail, state } => {
-                menu.append(&IconMenuItem::with_id(app, format!("wt:{path}"), format!("{label}\t{detail}"), true, Some(state_dot(*state)), None::<&str>)?)?
-            }
-            TrayEntry::Sep => menu.append(&PredefinedMenuItem::separator(app)?)?,
-            TrayEntry::Action { id, label, accel, checked } => {
-                let text = accel.as_ref().map_or(label.clone(), |a| format!("{label}\t{a}"));
-                match checked {
-                    Some(on) => menu.append(&CheckMenuItem::with_id(app, *id, text, true, *on, None::<&str>)?)?,
-                    None => menu.append(&MenuItem::with_id(app, *id, text, true, None::<&str>)?)?,
-                }
-            }
-        }
+        menu.append(native_item(app, entry)?.as_ref())?;
     }
     Ok(menu)
 }
@@ -319,11 +375,14 @@ mod tests {
             menu_model(&fixture(), &Prefs::default()),
             vec![
                 TrayEntry::Header("Espalier · 1 needs you".into()),
-                TrayEntry::RepoLabel("ai".into()),
-                wt("F:/ai", "main", "quiet", WtState::Quiet),
-                wt("F:/ai-agent-a", "feat/a", "done? · 6 files", WtState::Done),
-                TrayEntry::RepoLabel("server".into()),
-                wt("F:/server", "dev", "working", WtState::Working),
+                wt("F:/ai-agent-a", "feat/a", "ai · done? · 6 files", WtState::Done),
+                wt("F:/server", "dev", "server · working", WtState::Working),
+                TrayEntry::Sep,
+                TrayEntry::Repo {
+                    label: "ai\t1 needs you · 1 quiet".into(),
+                    items: vec![wt("F:/ai", "main", "quiet", WtState::Quiet), wt("F:/ai-agent-a", "feat/a", "done? · 6 files", WtState::Done)],
+                },
+                TrayEntry::Repo { label: "server\t1 working".into(), items: vec![wt("F:/server", "dev", "working", WtState::Working)] },
                 TrayEntry::Sep,
                 action("open", "Open Espalier", Some("Ctrl+Alt+Shift+E"), None),
                 action("open_repo", "Open repo…", None, None),
@@ -333,6 +392,13 @@ mod tests {
                 action("quit", "Quit Espalier", None, None),
             ]
         );
+    }
+
+    #[test]
+    fn a_quiet_board_lists_only_its_repositories() {
+        let model = menu_model(&fixture()[..1], &Prefs::default());
+        assert_eq!(model[0], TrayEntry::Header("Espalier · nothing needs you".into()));
+        assert!(matches!(model[1], TrayEntry::Repo { .. }));
     }
 
     #[test]
