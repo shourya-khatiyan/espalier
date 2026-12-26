@@ -8,6 +8,7 @@ import { CardHeader } from "../board/CardHeader";
 import { useBoard } from "../board/context";
 import { PrList } from "./pr/PrList";
 import { PrPage } from "./pr/PrPage";
+import { Drawn } from "../board/Drawn";
 
 const REFRESH_MS = 60_000;
 
@@ -55,11 +56,13 @@ export function PrCard({ card }: { card: Card }) {
         <IconButton label="Refresh" icon={RefreshCw} onClick={load} />
       </CardHeader>
       <div className="card-body nodrag nowheel">
+        <Drawn>
         {open ? (
           <PrPage cardId={card.id} repoPath={card.repoPath} pr={open} onBack={() => setOpen(null)} />
         ) : (
           <PrList repoPath={card.repoPath} prs={prs} error={error} tab={tab} setTab={setTab} filter={filter} setFilter={setFilter} theme={theme} onOpen={show} />
         )}
+        </Drawn>
       </div>
     </>
   );

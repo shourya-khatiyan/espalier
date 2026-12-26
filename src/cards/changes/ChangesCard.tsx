@@ -26,6 +26,7 @@ import { useActivity } from "../../board/activity";
 import { draftOf, withDraft } from "../logic/drafts";
 import { useSettings } from "../../board/settings";
 import { reportChanged, statePill, useReportNeeds } from "../../board/needs";
+import { Drawn } from "../../board/Drawn";
 
 
 const DRAFTS_KEY = "espalier.messages";
@@ -394,6 +395,7 @@ export function ChangesCard({ card }: { card: Card }) {
         onPointerDown={() => touched(worktree)}
         onFocus={() => touched(worktree)}
       >
+        <Drawn>
         <div className="commit">
           <textarea
             className="msg"
@@ -495,6 +497,7 @@ export function ChangesCard({ card }: { card: Card }) {
             )}
           </>
         )}
+        </Drawn>
       </div>
       {terminal.panel}
       {rowCtx}

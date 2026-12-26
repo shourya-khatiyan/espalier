@@ -30,6 +30,9 @@ export const shellKey = (card: { id: string; spot?: boolean }, folder: string) =
 /** True while card `cardId` has a running shell. */
 export const isRunning = (cardId: string) => Boolean(sessions.get(cardId) && !sessions.get(cardId)!.ended);
 
+/** True when the Rust side still runs a shell for the card, also one started before the window was rebuilt. */
+export const hasShell = (cardId: string) => invoke<boolean>("term_running", { cardId });
+
 /** Connects a panel to the card's shell. A shell still running in the Rust side (panel shown again,
  * or the window rebuilt) is re-attached and its recent output replayed into `view`; otherwise a new
  * one starts in `worktree`. Returns the call that disconnects the panel (the shell keeps running). */

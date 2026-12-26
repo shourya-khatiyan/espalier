@@ -4,8 +4,9 @@ import type { Card } from "../../types";
 import { useBoard } from "../../board/context";
 import { SquareTerminal } from "lucide-react";
 import { IconButton } from "../../ui/kit";
-import { TerminalPanel } from "./TerminalPanel";
+import { LazyTerminal } from "./LazyTerminal";
 import { isRunning, shellKey } from "./termStore";
+import { Drawn } from "../../board/Drawn";
 
 /** Extra height and least width a card gets while its terminal shows; the least card height. */
 const TERMINAL_ROOM = 280;
@@ -38,6 +39,6 @@ export function useCardTerminal(card: Card, folder: string | undefined, title: s
       onClick={toggle}
     />
   );
-  const panel = card.terminal && folder ? <TerminalPanel key={shellKey(card, folder)} cardId={shellKey(card, folder)} worktree={folder} onHide={toggle} /> : null;
+  const panel = card.terminal && folder ? <Drawn><LazyTerminal key={shellKey(card, folder)} cardId={shellKey(card, folder)} worktree={folder} onHide={toggle} /></Drawn> : null;
   return { button, panel };
 }

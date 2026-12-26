@@ -27,6 +27,7 @@ import { useSettings } from "../board/settings";
 import { cardNeeds, KIND_NAME, reportChanged, statePill, useReportNeeds } from "../board/needs";
 import { useFetchError } from "../board/useBackground";
 import { ago } from "../ui/ago";
+import { Drawn } from "../board/Drawn";
 
 /** The folder as people say it: the main folder's own name, others relative to the main folder's parent. */
 function folderName(path: string, main: string | undefined): string {
@@ -191,6 +192,7 @@ export function WorktreeCard({ card }: { card: Card }) {
         )}
       </div>
       <div className="card-body nodrag nowheel">
+        <Drawn>
         {creating && (
           <NewWorktree
             repoPath={card.repoPath}
@@ -265,6 +267,7 @@ export function WorktreeCard({ card }: { card: Card }) {
             </div>
           );
         })}
+        </Drawn>
       </div>
       {terminal.panel}
     </>

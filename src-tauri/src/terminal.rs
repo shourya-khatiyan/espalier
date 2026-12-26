@@ -247,6 +247,12 @@ impl Terminals {
     }
 }
 
+/// True when card `card_id` has a running shell.
+#[tauri::command]
+pub fn term_running(state: tauri::State<'_, Terminals>, card_id: String) -> bool {
+    state.live(&card_id).is_some()
+}
+
 /// Connects card `card_id` to its shell: re-attaches a running one (returning its recent output to
 /// replay) or starts one in `worktree`. Output arrives on `output` as bytes, then an empty message when
 /// the shell ends. One call does both, since a channel closes once the Rust side lets go of it.

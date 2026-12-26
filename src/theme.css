@@ -552,3 +552,5 @@ input.input { width: 100%; color: var(--text); font: inherit; }
 .tip.below { position: absolute; top: calc(100% + 8px); right: -8px; width: 260px; z-index: 6; }
 .tip.inline { margin: 8px 10px; box-shadow: none; }
 .help-list b { min-width: 88px; }
+.term-only > .k-btn { margin: auto; }
+.pr-more { display: flex; margin: 8px auto; }

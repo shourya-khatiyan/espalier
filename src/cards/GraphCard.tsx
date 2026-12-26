@@ -9,6 +9,7 @@ import { useFloats } from "../floats/context";
 import { GitCompare } from "lucide-react";
 import { IconButton, Select, Tooltip } from "../ui/kit";
 import { ago } from "../ui/ago";
+import { Drawn } from "../board/Drawn";
 
 const ROW = 24;
 const LANE = 14;
@@ -107,11 +108,12 @@ export function GraphCard({ card }: { card: Card }) {
         onScroll={(e) => {
           const el = e.currentTarget;
           setScroll(el.scrollTop);
-          if (!done && el.scrollTop + el.clientHeight > el.scrollHeight - ROW * 20) {
+          if (!done && el.firstElementChild && el.scrollTop + el.clientHeight > el.scrollHeight - ROW * 20) {
             loadMore();
           }
         }}
       >
+        <Drawn>
         {error && <p className="error">{error}</p>}
         {!error && list.length === 0 && <p className="muted">No commits.</p>}
         <div style={{ height: list.length * ROW, position: "relative" }}>
@@ -135,6 +137,7 @@ export function GraphCard({ card }: { card: Card }) {
             );
           })}
         </div>
+        </Drawn>
       </div>
       {terminal.panel}
     </>

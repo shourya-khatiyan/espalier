@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { edgePoint, visibleShare } from "./arrows";
+import { edgePoint, isNear, visibleShare } from "./arrows";
 
 const pane = { w: 1000, h: 600 };
 
@@ -24,5 +24,16 @@ describe("edgePoint", () => {
     const p = edgePoint({ x: -5000, y: 5000, w: 100, h: 100 }, pane, 30);
     expect(p.x).toBeGreaterThanOrEqual(30);
     expect(p.y).toBeLessThanOrEqual(570);
+  });
+});
+
+describe("isNear", () => {
+  it("counts cards in the pane and just outside it, at the board's zoom and place", () => {
+    const card = { x: 2000, y: 0, w: 200, h: 100 };
+    expect(isNear(card, [0, 0, 1], pane)).toBe(false);
+    expect(isNear(card, [-900, 0, 1], pane)).toBe(true);
+    expect(isNear(card, [0, 0, 0.55], pane)).toBe(true);
+    expect(isNear({ x: -300, y: 0, w: 200, h: 100 }, [0, 0, 1], pane)).toBe(true);
+    expect(isNear(card, [-2000, 0, 1], { w: 0, h: 0 })).toBe(false);
   });
 });

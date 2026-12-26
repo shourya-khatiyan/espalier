@@ -226,6 +226,7 @@ pub fn run() {
             commands::hide_window,
             commands::take_pending_events,
             terminal::term_open,
+            terminal::term_running,
             terminal::term_write,
             terminal::term_resize,
             terminal::term_close,
