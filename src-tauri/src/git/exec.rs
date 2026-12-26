@@ -20,6 +20,7 @@ pub enum Mode {
 
 /// Starts a command without flashing a console window on Windows.
 pub fn hidden_command(program: &str) -> Command {
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut cmd = Command::new(program);
     #[cfg(windows)]
     {

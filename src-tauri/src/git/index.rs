@@ -255,6 +255,9 @@ mod tests {
     fn failing_hook_returns_output_and_makes_no_commit() {
         let repo = base();
         repo.write(".git/hooks/pre-commit", b"#!/bin/sh\necho hook says no\nexit 1\n");
+        // git skips a hook that is not executable
+        #[cfg(unix)]
+        std::fs::set_permissions(repo.path().join(".git/hooks/pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
         repo.write("a.txt", b"x\n");
         stage(repo.path(), &[]).unwrap();
         match commit(repo.path(), "msg", false) {
