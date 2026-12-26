@@ -40,12 +40,24 @@ pub fn push(worktree: &Path, message: &str, include_untracked: bool) -> Result<S
 }
 
 /// Saves only the staged changes as a new stash; unstaged edits stay in place.
+/// Refused, with nothing changed, when a staged file has more unstaged edits on the same lines.
 pub fn push_staged(worktree: &Path, message: &str) -> Result<String, AppError> {
     let mut args = vec!["stash", "push", "--staged"];
     if !message.trim().is_empty() {
         args.extend(["-m", message]);
     }
-    text(run_git(worktree, Mode::Write, &args, None)?)
+    let before = list(worktree)?;
+    match run_git(worktree, Mode::Write, &args, None) {
+        // git has stored the stash by the time it finds out it cannot take the changes out of the files
+        Err(AppError::Git { stderr, .. }) if stderr.contains("Cannot remove worktree changes") => {
+            let after = list(worktree)?;
+            if after.len() == before.len() + 1 {
+                drop_entry(worktree, 0, &after[0].oid)?;
+            }
+            Err(AppError::Refused("Some staged files also have unstaged edits on the same lines, so they cannot be stashed on their own. Stage those edits too, or stash everything.".into()))
+        }
+        out => text(out?),
+    }
 }
 
 /// Applies a stash and keeps it. Works by commit id, so a shifted list cannot pick another stash.
@@ -182,6 +194,18 @@ mod tests {
         apply(repo.path(), &s[0].oid).unwrap();
         assert_eq!(repo.read("a.txt"), b"x\n");
         assert_eq!(list(repo.path()).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn stash_staged_with_unstaged_edits_on_the_same_lines_changes_nothing() {
+        let repo = base();
+        repo.write("a.txt", b"staged\n");
+        repo.git(&["add", "a.txt"]);
+        repo.write("a.txt", b"unstaged\n");
+        assert!(matches!(push_staged(repo.path(), "x"), Err(AppError::Refused(_))));
+        assert!(list(repo.path()).unwrap().is_empty(), "no stray stash");
+        assert_eq!(repo.git(&["show", ":a.txt"]), "staged\n");
+        assert_eq!(repo.read("a.txt"), b"unstaged\n");
     }
 
     #[test]
