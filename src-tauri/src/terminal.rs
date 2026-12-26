@@ -1,10 +1,9 @@
 //! Shells inside cards. Each Changes card can run one shell in its worktree through a pseudo terminal,
 //! so programs see a real terminal (colours, prompts, editors).
 //!
-//! Shell choice: on Windows Git Bash, else PowerShell, else Command Prompt. Elsewhere the user's `$SHELL`.
+//! Shell choice: on Windows Command Prompt, the lightest one. Elsewhere the user's `$SHELL`.
 
 use crate::error::AppError;
-use crate::git::exec::{run_git, Mode};
 use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -20,31 +19,12 @@ pub struct Shell {
     pub args: Vec<String>,
 }
 
-/// Git Bash beside a git install: walks up from git's `--exec-path` (for example
-/// `C:/Program Files/Git/mingw64/libexec/git-core`) to the folder that holds `bin/bash.exe`.
-pub fn bash_near(exec_path: &Path) -> Option<PathBuf> {
-    exec_path.ancestors().map(|dir| dir.join("bin").join("bash.exe")).find(|p| p.is_file())
-}
-
 /// The shell to start, chosen once per terminal.
 pub fn pick_shell() -> Shell {
     #[cfg(windows)]
     {
-        let exec = run_git(Path::new("."), Mode::Read, &["--exec-path"], None).ok();
-        let bash = exec
-            .map(|out| PathBuf::from(String::from_utf8_lossy(&out).trim()))
-            .and_then(|p| bash_near(&p))
-            .or_else(|| Some(PathBuf::from(r"C:\Program Files\Git\bin\bash.exe")).filter(|p| p.is_file()));
-        if let Some(program) = bash {
-            return Shell { program, args: vec!["--login".into(), "-i".into()] };
-        }
-        let system = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
-        let powershell = system.join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
-        if powershell.is_file() {
-            return Shell { program: powershell, args: vec!["-NoLogo".into()] };
-        }
-        let cmd = std::env::var_os("ComSpec").map(PathBuf::from).unwrap_or_else(|| system.join(r"System32\cmd.exe"));
-        Shell { program: cmd, args: vec![] }
+        let program = std::env::var_os("ComSpec").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows\System32\cmd.exe"));
+        Shell { program, args: vec![] }
     }
     #[cfg(not(windows))]
     {
@@ -301,17 +281,6 @@ mod tests {
     use std::time::{Duration, Instant};
 
     #[test]
-    fn git_bash_is_found_above_git_exec_path() {
-        let dir = TempRepo::new();
-        let root = dir.path().join("Git");
-        std::fs::create_dir_all(root.join("bin")).unwrap();
-        std::fs::create_dir_all(root.join("mingw64/libexec/git-core")).unwrap();
-        std::fs::write(root.join("bin/bash.exe"), b"").unwrap();
-        assert_eq!(bash_near(&root.join("mingw64/libexec/git-core")), Some(root.join("bin").join("bash.exe")));
-        assert_eq!(bash_near(&dir.path().join("elsewhere")), None);
-    }
-
-    #[test]
     fn ring_keeps_only_the_last_cap_bytes() {
         let mut ring = Ring::new(5);
         ring.push(b"abc");
@@ -320,6 +289,9 @@ mod tests {
         ring.push(b"0123456789");
         assert_eq!(ring.snapshot(), b"56789");
     }
+
+    const SAY_AA2: &[u8] = if cfg!(windows) { b"echo aa^2\r" } else { b"echo aa$((1+1))\r" };
+    const SAY_BB4: &[u8] = if cfg!(windows) { b"echo bb^4\r" } else { b"echo bb$((2+2))\r" };
 
     /// A channel that forwards each message's bytes to a receiver.
     fn channel_into() -> (Channel<InvokeResponseBody>, std::sync::mpsc::Receiver<Vec<u8>>) {
@@ -355,13 +327,13 @@ mod tests {
         let terms = Terminals::default();
         let (first, rx1) = channel_into();
         let id = terms.open("card", &pick_shell(), repo.path(), 100, 30, first).unwrap().id;
-        terms.with(id, |s| s.write(b"echo aa$((1+1))\r")).unwrap();
+        terms.with(id, |s| s.write(SAY_AA2)).unwrap();
         wait_for(&terms, id, &rx1, "aa2");
         let (second, rx2) = channel_into();
         let replay = terms.attach("card", second).unwrap();
         assert!(String::from_utf8_lossy(&replay).contains("aa2"));
         while rx1.try_recv().is_ok() {}
-        terms.with(id, |s| s.write(b"echo bb$((2+2))\r")).unwrap();
+        terms.with(id, |s| s.write(SAY_BB4)).unwrap();
         wait_for(&terms, id, &rx2, "bb4");
         assert!(rx1.try_iter().all(|c| !String::from_utf8_lossy(&c).contains("bb4")), "the old channel gets nothing new");
         assert!(terms.attach("other card", channel_into().0).is_err());
@@ -400,8 +372,7 @@ mod tests {
             let _ = tx.send(c);
         })
         .unwrap();
-        // `ls` in bash and `dir` in the Windows shells both list the folder
-        let list = if pick_shell().program.ends_with("bash.exe") || cfg!(not(windows)) { "ls\r" } else { "dir\r" };
+        let list = if cfg!(windows) { "dir\r" } else { "ls\r" };
         session.write(list.as_bytes()).unwrap();
         let mut seen = Vec::new();
         let until = Instant::now() + Duration::from_secs(20);
