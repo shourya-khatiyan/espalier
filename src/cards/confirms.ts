@@ -20,11 +20,11 @@ export function dropStashConfirm(message: string): ConfirmOpts {
   return { title: "Drop this stash?", body: `"${message}" will be deleted. This cannot be undone.`, confirmLabel: "Drop stash", danger: true };
 }
 
-/** Before deleting a worktree's folder: the branch stays; `closing` names the cards that close with it. */
+/** Before deleting a worktree's folder: the branch stays; `closing` names the cards and terminals that close with it. */
 export function removeWorktreeConfirm(path: string, branch: string, closing: string[]): ConfirmOpts {
   return {
     title: "Delete this worktree's folder?",
-    body: `${path}\n\nThe branch "${branch}" stays, with all its commits. This cannot be undone.${closing.length ? "\n\nThese cards will close:" : ""}`,
+    body: `${path}\n\nThe branch "${branch}" stays, with all its commits. This cannot be undone.${closing.length ? "\n\nThese will close:" : ""}`,
     files: closing.length ? closing : undefined,
     confirmLabel: "Delete folder",
     danger: true,

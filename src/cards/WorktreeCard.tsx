@@ -9,7 +9,7 @@ import { markTip, usePrefs } from "../board/prefs";
 import { nextTip } from "../board/tips";
 import { TipCallout } from "../board/Help";
 import { cardsIn } from "./logic/cardsIn";
-import { closeTerminal } from "./terminal/termStore";
+import { closeTerminal, hasShell, shellKey } from "./terminal/termStore";
 import * as api from "../api";
 import type { Branch, Card, WorktreeSummary, WtState as State } from "../types";
 import { useBoard } from "../board/context";
@@ -143,17 +143,22 @@ export function WorktreeCard({ card }: { card: Card }) {
   const idle = (path: string) => activity.idle(path, now, idleMinutes * 60_000);
 
   /** Deletes a linked worktree's folder (its branch stays). Its terminals end first so Windows lets
-   * go of the folder; the cards working in it close once it is gone. */
+   * go of the folder; the cards working in it close once it is gone. A Changes spot stays, as it moves on
+   * to another worktree by itself, but its shell in this folder ends. */
   const removeWorktree = async (s: WorktreeSummary, name: string) => {
     const w = s.worktree;
     if (s.changed > 0) {
       toast.fail(`"${name}" has ${s.changed} uncommitted or new file${s.changed === 1 ? "" : "s"}`, "Commit, stash or discard them before deleting it");
       return;
     }
-    const closing = cardsIn(flow.getNodes().filter(isCardNode).map((n) => n.data.card), w.path).filter((c) => c.id !== card.id);
+    const cards = flow.getNodes().filter(isCardNode).map((n) => n.data.card);
+    const closing = cardsIn(cards, w.path).filter((c) => c.id !== card.id && !c.spot);
+    const spotShells = cards.filter((c) => c.spot).map((c) => shellKey(c, w.path));
+    const running = (await Promise.all(spotShells.map(hasShell))).some(Boolean);
     const listed = closing.map((c) => `${KIND_NAME[c.kind]}${c.kind === "terminal" ? ` · ${c.repoName}` : ""}`);
+    if (running) listed.push("The terminal opened here from the Changes spot");
     if (!(await confirm(removeWorktreeConfirm(w.path, name, listed)))) return;
-    await Promise.all(closing.map((c) => closeTerminal(c.id)));
+    await Promise.all([...closing.map((c) => c.id), ...spotShells].map(closeTerminal));
     if (await run("Deleting", () => api.removeWorktree(card.repoPath, w.path))) closing.forEach((c) => removeCard(c.id));
   };
   const terminal = useCardTerminal(card, main, "Terminal in the main folder");

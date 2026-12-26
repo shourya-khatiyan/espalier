@@ -5,7 +5,7 @@ import { useBoard } from "../../board/context";
 import { SquareTerminal } from "lucide-react";
 import { IconButton } from "../../ui/kit";
 import { LazyTerminal } from "./LazyTerminal";
-import { isRunning, shellKey } from "./termStore";
+import { shellKey, useRunning } from "./termStore";
 import { Drawn } from "../../board/Drawn";
 
 /** Extra height and least width a card gets while its terminal shows; the least card height. */
@@ -19,6 +19,7 @@ const MIN_H = 192;
 export function useCardTerminal(card: Card, folder: string | undefined, title: string) {
   const { updateCard } = useBoard();
   const flow = useReactFlow();
+  const running = useRunning(folder ? shellKey(card, folder) : "");
   const toggle = () => {
     const open = !card.terminal;
     const node = flow.getNode(card.id);
@@ -31,7 +32,7 @@ export function useCardTerminal(card: Card, folder: string | undefined, title: s
   };
   const button = (
     <IconButton
-      className={folder && isRunning(shellKey(card, folder)) ? "dot" : ""}
+      className={running ? "dot" : ""}
       label={card.terminal ? "Hide terminal" : title}
       icon={SquareTerminal}
       pressed={Boolean(card.terminal)}

@@ -26,7 +26,7 @@ describe("confirm boxes", () => {
     expect(opts.title).toBe("Delete this worktree's folder?");
     expect(opts.body).toContain("F:/r-agent-a");
     expect(opts.body).toContain('The branch "demo/agent-a" stays, with all its commits.');
-    expect(opts.body).toMatch(/These cards will close/);
+    expect(opts.body).toMatch(/These will close:/);
     expect(opts.body).toMatch(/cannot be undone/);
     expect(opts.files).toEqual(["Changes", "Terminal · r"]);
     expect(opts.danger).toBe(true);
