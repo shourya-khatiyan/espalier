@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Card, Group, SavedBoards, WtView } from "../types";
 import { readBoards } from "./boardStore";
-import { convertible, findRepoGroup, pickBoard, layoutRepoGroup, SLOT_MIN, slotOf, spotWorktree, type Slot } from "./repoGroup";
+import { convertible, findRepoGroup, pickBoard, layoutRepoGroup, repoGroupSize, SLOT_MIN, slotOf, spotWorktree, type Slot } from "./repoGroup";
 import type { Rect } from "./guides";
 
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -20,6 +20,12 @@ describe("repo group layout", () => {
     expect(s.terminal.w).toBe(s.pr.x + s.pr.w - s.worktrees.x);
     const slots = Object.values(s);
     slots.forEach((a, i) => slots.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
+  });
+
+  it("starts at 1400 × 900, or smaller to fit a smaller canvas at 100%", () => {
+    expect(repoGroupSize()).toEqual({ w: 1400, h: 900 });
+    expect(repoGroupSize({ width: 2560, height: 1300 })).toEqual({ w: 1400, h: 900 });
+    expect(repoGroupSize({ width: 1400, height: 850 })).toEqual({ w: 1316, h: 799 });
   });
 
   it("never makes a slot smaller than its minimum", () => {

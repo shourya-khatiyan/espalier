@@ -15,8 +15,14 @@ export const SLOT_MIN: Record<Slot, { w: number; h: number }> = {
   terminal: { w: 600, h: 160 },
 };
 
-/** The size a new repo group starts at. */
-export const REPO_GROUP_SIZE = { w: 1400, h: 900 };
+/** The largest size a new repo group starts at. */
+const REPO_GROUP_SIZE = { w: 1400, h: 900 };
+
+/** The size for a new or reset repo group: 1400 × 900, or less so all of it fits a canvas of `view` at 100% zoom
+ * with a small margin. */
+export const repoGroupSize = (view?: { width: number; height: number }) => (view
+  ? { w: Math.min(REPO_GROUP_SIZE.w, Math.floor(view.width * 0.94)), h: Math.min(REPO_GROUP_SIZE.h, Math.floor(view.height * 0.94)) }
+  : REPO_GROUP_SIZE);
 
 /** Layout A for a group of `size`: a top row (62% of the inner height) split 28% / 42% / 30% into Worktrees,
  * Changes and Pull requests, and the Terminal across the whole bottom row. Positions are relative to the group;

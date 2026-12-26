@@ -31,8 +31,8 @@ import { loadPrefs, markTip, usePrefs } from "./prefs";
 import { nextTip } from "./tips";
 import { Welcome } from "./Welcome";
 import {
-  baseName, convertible, findRepoGroup, pickBoard, layoutRepoGroup, missingSlots, recentRepos, rememberRepo, REPO_GROUP_SIZE,
-  repoGroupCards, slotOf, spotWorktree, type Slot,
+  baseName, convertible, findRepoGroup, pickBoard, layoutRepoGroup, missingSlots, recentRepos, rememberRepo, repoGroupCards, repoGroupSize,
+  slotOf, spotWorktree, type Slot,
 } from "./repoGroup";
 import { useSettings } from "./settings";
 import { MAX_ZOOM, MIN_ZOOM, visibleShare, type View } from "./zoom";
@@ -272,6 +272,8 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
       void flow.fitView({ nodes: [{ id }], maxZoom: 1, padding: 0.06, duration: duration() });
       flash(document.querySelector(`.react-flow__node[data-id="${id}"] ${offer ? ".group-offer" : ".group"}`));
     }, 150);
+    /** The size for a new or reset repo group in the canvas as it is now. */
+    const groupSize = () => repoGroupSize(pane.current?.getBoundingClientRect());
     /** Puts the first card of each slot of group `id` in its slot, for a group of `size`. */
     const fit = (list: BoardNode[], id: string, size: { w: number; h: number }): BoardNode[] => {
       const slots = layoutRepoGroup(size);
@@ -410,7 +412,10 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
           return;
         }
         if (hit) {
-          if (hit.board !== boardName.current) switchRef.current(hit.board);
+          if (hit.board !== boardName.current) {
+            switchRef.current(hit.board);
+            toast.note(`${repo.name} is already open on "${hit.board}", so Espalier switched to that board.`);
+          }
           showGroup(hit.groupId);
           return;
         }
@@ -420,7 +425,7 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
           id, title: "", color: null, collapsed: false, x: right, y: 0, free: true, repo,
           seenWorktrees: found.repo.worktrees.map((w) => w.path),
         });
-        const cards = repoGroupCards(repo, id).map((c) => toNode({ ...c, id: newId() }));
+        const cards = repoGroupCards(repo, id, groupSize()).map((c) => toNode({ ...c, id: newId() }));
         history.current.push(boardName.current, { removed: false, ids: [id], taken: [] });
         if (!nodesNow.current.some(isCardNode)) nameAfter.current(repo.name);
         setNodes((list) => applyGroups([group, ...list, ...cards], id));
@@ -466,7 +471,7 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
       resetLayout: (id) =>
         setNodes((list) => {
           const g = groupNode(list, id);
-          return g?.data.group.repo ? applyGroups(fit(fillSlots(list, g), id, REPO_GROUP_SIZE), id) : list;
+          return g?.data.group.repo ? applyGroups(fit(fillSlots(list, g), id, groupSize()), id) : list;
         }),
       resizeRepoGroup: (id, size) => setNodes((list) => applyGroups(fit(list, id, size), id)),
       convertGroup: async (id) => {
@@ -497,7 +502,7 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
               if (slot === "changes") next = next.map((x) => (x.id === n.id && isCardNode(x) ? { ...x, data: { card: { ...x.data.card, spot: true } } } : x));
             } else next = leaveGroup(next, n.id, absolute(n, list));
           }
-          return applyGroups(fit(fillSlots(next, groupNode(next, id)!), id, REPO_GROUP_SIZE), id);
+          return applyGroups(fit(fillSlots(next, groupNode(next, id)!), id, groupSize()), id);
         });
         rememberRepo(repo.path);
         showGroup(id);
