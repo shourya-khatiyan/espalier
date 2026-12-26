@@ -34,6 +34,8 @@ export function TerminalPanel({ cardId, worktree, onHide }: { cardId: string; wo
       cursorBlink: true,
       scrollback: settingsNow().scrollback,
       theme: colours(el),
+      // programs pick their own colours, and some are too faint on one of the themes
+      minimumContrastRatio: 4.5,
     });
     const fit = new FitAddon();
     t.loadAddon(fit);

@@ -41,11 +41,12 @@ function folderName(path: string, main: string | undefined): string {
 const baseName = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
 
 /** A worktree row's tooltip: what its badges mean, then its last commit. */
-function rowTip(s: WorktreeSummary, idle: boolean, idleMinutes: number): string {
+function rowTip(s: WorktreeSummary, idle: boolean, idleMinutes: number, onBoard: boolean): string {
   const parts = [
     s.worktree.is_main && "Original checkout: the folder the repository was cloned into",
     idle && `No file changes for ${idleMinutes} minutes`,
     s.changed > 0 && `${s.changed} changed file${s.changed === 1 ? "" : "s"}`,
+    onBoard && "Has a Changes card on this board",
     s.ahead > 0 && `${s.ahead} to push`,
     s.behind > 0 && `${s.behind} to pull`,
     s.last_commit ? `Last commit: ${s.last_commit}` : s.worktree.path,
@@ -218,17 +219,17 @@ export function WorktreeCard({ card }: { card: Card }) {
           const free = branchList.filter((b) => !b.checked_out_at);
           return (
             <div key={w.path} className={`wt${inSpot === w.path ? " in-spot" : ""}`}>
-              <Tooltip label={rowTip(s, idle(w.path), idleMinutes)}>
+              <Tooltip label={rowTip(s, idle(w.path), idleMinutes, onBoard.has(w.path))}>
               <button type="button" className="wt-open" disabled={w.missing} onClick={() => openChanges(s)} aria-label={`Open changes of ${name}`}>
                 <Icon name="ci-git-branch" />
                 <span>
                   <span className="b">{name}</span>
                   <span className="f">
-                    {folderName(w.path, main)}
+                    <span className="folder">{folderName(w.path, main)}</span>
                     {w.is_main && <span className="here">Original checkout</span>}
                     {w.locked && <span className="here">locked</span>}
                     {w.missing && <span className="here bad">folder missing</span>}
-                    {onBoard.has(w.path) && <span className="onboard"><i aria-hidden />on board</span>}
+                    {onBoard.has(w.path) && <span className="onboard"><i aria-hidden /><span className="word">on board</span></span>}
                   </span>
                 </span>
                 <span className="right num">

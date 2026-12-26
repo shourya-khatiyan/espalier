@@ -23,7 +23,7 @@
   --st-working: #58a6ff; --st-done: #e0823d; --st-changes: #d29922; --st-new: #3fb950; --st-quiet: #9198a1; --st-conflict: #f85149;
   --repo-0: #58a6ff; --repo-1: #39c5cf; --repo-2: #6bc46d; --repo-3: #bc8cff; --repo-4: #f778ba; --repo-5: #ffa657; --repo-6: #e3b341; --repo-7: #ff7b72;
   --ref-0: #6cb6ff; --ref-1: #f47067; --ref-2: #daaa3f; --ref-3: #6bc46d; --ref-4: #b083f0; --ref-5: #39c5cf; --ref-6: #e0823d;
-  --add: #57ab5a; --mod: #d0a53a; --del: #e5534b; --ren: #6cb6ff; --conf: #e0823d;
+  --add: #57ab5a; --mod: #d0a53a; --del: #f47067; --ren: #6cb6ff; --conf: #e0823d;
   --add-bg: rgba(87,171,90,.14); --del-bg: rgba(229,83,75,.14); --add-hi: rgba(87,171,90,.32); --del-hi: rgba(229,83,75,.32);
   --pr-open: #3fb950; --pr-open-fill: #238636; --pr-draft: #8b949e; --pr-merged: #a371f7;
   --group: rgba(147,187,133,.06); --group-line: rgba(147,187,133,.3);
@@ -43,7 +43,7 @@
   --st-working: #0969da; --st-done: #bc4c00; --st-changes: #9a6700; --st-new: #1a7f37; --st-quiet: #59636e; --st-conflict: #cf222e;
   --repo-0: #0969da; --repo-1: #1b7c83; --repo-2: #1a7f37; --repo-3: #8250df; --repo-4: #bf3989; --repo-5: #bc4c00; --repo-6: #9a6700; --repo-7: #cf222e;
   --ref-0: #0a5fc2; --ref-1: #b11f2b; --ref-2: #875a00; --ref-3: #167232; --ref-4: #7444cc; --ref-5: #176d73; --ref-6: #a84300;
-  --add: #1a7f37; --mod: #875a00; --del: #cf222e; --ren: #0969da; --conf: #a84300;
+  --add: #167232; --mod: #875a00; --del: #cf222e; --ren: #0969da; --conf: #a84300;
   --add-bg: #e6ffec; --del-bg: #ffebe9; --add-hi: #abf2bc; --del-hi: #ffcecb;
   --pr-open: #1a7f37; --pr-open-fill: #1f883d; --pr-draft: #59636e; --pr-merged: #8250df;
   --group: rgba(61,117,70,.04); --group-line: rgba(61,117,70,.3);
@@ -275,6 +275,8 @@ button { font: inherit; color: inherit; }
 .wt .ic { color: var(--text-3); }
 .wt .b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wt .f { color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.wt .f .folder { overflow: hidden; text-overflow: ellipsis; }
+.wt .f .here, .wt .f .onboard { flex: none; }
 .wt .right { display: flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 12px; }
 .wt .right .pill { height: 18px; font-size: 11px; padding: 0 7px; }
 /* repo-group rows: the tracker's state as a dot and a word; the row the Changes spot shows is marked */
@@ -290,7 +292,7 @@ button { font: inherit; color: inherit; }
 @keyframes wt-working { 50% { box-shadow: 0 0 0 4px var(--st-working-soft); } }
 .wt .right .zero { opacity: .7; }
 /* in a narrow Worktrees card the branch name keeps the room: the row itself opens, and the count drops its word */
-@container (max-width: 440px) { .wt-act .k-btn { display: none; } .wt .right .word { display: none; } }
+@container (max-width: 440px) { .wt-act .k-btn { display: none; } .wt .word { display: none; } }
 .wt.in-spot { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .wt-act { flex: none; display: flex; align-items: center; gap: 2px; padding-right: 8px; }
 .onboard { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
@@ -301,15 +303,19 @@ button { font: inherit; color: inherit; }
 
 /* pull requests card */
 .pr-tabs { display: flex; align-items: center; gap: 14px; padding: 0 12px; height: 40px; border-bottom: 1px solid var(--line-soft); background: var(--card-head); }
-.pr-tabs button { display: inline-flex; gap: 6px; align-items: center; color: var(--text-2); cursor: pointer; border: 0; background: transparent; font: inherit; padding: 0; }
+.pr-tabs button { white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; color: var(--text-2); cursor: pointer; border: 0; background: transparent; font: inherit; padding: 0; }
 .pr-tabs button.on { color: var(--text); font-weight: 600; }
 .pr-tabs .spacer { flex: 1; }
+/* a narrow card keeps the tabs and filters on one line without the tabs' icons */
+@container (max-width: 360px) { .pr-tabs { gap: 8px; padding: 0 8px; } .pr-tabs [role="tab"] .ic { display: none; } }
 .pr { display: grid; grid-template-columns: 16px 1fr auto; column-gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line-soft); cursor: pointer; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; width: 100%; }
 .pr:hover { background: var(--hover); }
 .pr .t { font-weight: 600; line-height: 1.35; }
 .pr:hover .t { color: var(--accent); }
 .pr .sub { grid-column: 2; color: var(--text-3); font-size: 12px; margin-top: 3px; text-align: left; }
 .pr .side { display: flex; align-items: flex-start; gap: 10px; padding-top: 2px; }
+/* in a narrow card the badges get their own line under the title */
+@container (max-width: 400px) { .pr .side { grid-column: 2; flex-wrap: wrap; gap: 4px 8px; } }
 .label { display: inline-block; height: 18px; line-height: 16px; padding: 0 7px; border-radius: 9px; font-size: 11px; font-weight: 600; margin-left: 4px; border: 1px solid; vertical-align: 1px; }
 .review { font-size: 11px; font-weight: 600; padding: 0 6px; height: 18px; line-height: 18px; border-radius: 9px; white-space: nowrap; }
 .review { color: var(--text-2); background: var(--hover); }
@@ -544,7 +550,18 @@ input.input { width: 100%; color: var(--text); font: inherit; }
 .help-letters { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 12px; font-size: 12px; color: var(--text-2); }
 .help-letters b { font: 600 12px var(--mono); }
 .help-foot { display: flex; gap: 8px; margin-top: 14px; }
-.guide { white-space: pre-wrap; font-size: 13px; line-height: 1.55; color: var(--text-2); max-height: 60vh; overflow: auto; }
+.guide { font-size: 13px; line-height: 1.55; color: var(--text-2); max-height: 60vh; overflow: auto; }
+.guide h3 { margin: 20px 0 6px; font-size: 15px; font-weight: 600; color: var(--text); }
+.guide p { margin: 0 0 10px; }
+.guide ul { margin: 0 0 10px; padding-left: 18px; }
+.guide li { margin-bottom: 4px; }
+.guide b { color: var(--text); font-weight: 600; }
+.guide code, .guide pre { font: 12px var(--mono); background: var(--hover); border-radius: 4px; }
+.guide code { padding: 1px 4px; overflow-wrap: anywhere; }
+.guide pre { margin: 0 0 10px; padding: 8px 10px; overflow-x: auto; }
+.guide table { width: 100%; margin: 0 0 10px; border-collapse: collapse; }
+.guide th, .guide td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+.guide th { font-weight: 600; color: var(--text); }
 
 /* one-time tips: a small note with a close button */
 .tip { display: flex; align-items: center; gap: 8px; padding: 8px 6px 8px 12px; border-radius: 10px; background: var(--raised); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--shadow); font-size: 12px; color: var(--text); }

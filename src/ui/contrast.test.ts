@@ -66,6 +66,12 @@ describe.each(["dark", "light"] as const)("%s theme contrast", (theme) => {
     expect(ratio(ink, blend(t[`--st-${s}`], t["--card-head"], softPct))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each(["add", "mod", "del", "ren", "conf"])("a file name in --%s on a selected row is at least 4.5:1", (s) => {
+    const [r, g, b, a] = t["--accent-soft"].match(/[\d.]+/g)!.map(Number);
+    const accent = "#" + [r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("");
+    expect(ratio(t[`--${s}`], blend(accent, t["--card"], a))).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("defines all eight repo colours", () => {
     for (let n = 0; n < 8; n++) expect(t[`--repo-${n}`]).toMatch(/^#[0-9a-f]{6}$/i);
   });
