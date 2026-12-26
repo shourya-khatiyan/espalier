@@ -7,6 +7,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { useBoard } from "../../board/context";
+import { settingsNow, useSettings } from "../../board/settings";
 import { Icon } from "../../ui/Icon";
 import { attach, closeTerminal, resize, send } from "./termStore";
 
@@ -19,6 +20,7 @@ function colours(el: HTMLElement) {
 /** The shell for card `cardId`, started in `worktree`. With `onHide`, a button hides the panel. */
 export function TerminalPanel({ cardId, worktree, onHide }: { cardId: string; worktree: string; onHide?: () => void }) {
   const { theme } = useBoard();
+  const [{ scrollback }] = useSettings();
   const box = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const [ended, setEnded] = useState(false);
@@ -30,7 +32,7 @@ export function TerminalPanel({ cardId, worktree, onHide }: { cardId: string; wo
       fontFamily: getComputedStyle(el).getPropertyValue("--mono").trim() || "monospace",
       fontSize: 12,
       cursorBlink: true,
-      scrollback: 5000,
+      scrollback: settingsNow().scrollback,
       theme: colours(el),
     });
     const fit = new FitAddon();
@@ -78,6 +80,10 @@ export function TerminalPanel({ cardId, worktree, onHide }: { cardId: string; wo
     });
     return () => cancelAnimationFrame(frame);
   }, [theme]);
+
+  useEffect(() => {
+    if (term.current) term.current.options.scrollback = scrollback;
+  }, [scrollback]);
 
   const restart = () => void closeTerminal(cardId).then(() => setRun((n) => n + 1));
 

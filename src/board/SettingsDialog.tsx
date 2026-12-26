@@ -7,7 +7,7 @@ import { Button, Dialog, Select, Switch, toast, ToggleGroup, type ToggleOption }
 import { accelFrom } from "./hotkey";
 import { changePrefs, loadPrefs, usePrefs } from "./prefs";
 import type { Theme } from "../ui/theme";
-import { useSettings, type Settings } from "./settings";
+import { useSettings, type Settings, SCROLLBACK } from "./settings";
 
 const IDLE: Settings["idleMinutes"][] = [0, 2, 5, 10, 15];
 const FETCH: Settings["fetchMinutes"][] = [0, 5, 15, 30];
@@ -111,6 +111,16 @@ export function SettingsDialog({ theme, setTheme, onClose }: { theme: Theme; set
         <div className="set-h">Board</div>
         <Row name="Ask before closing a card" help="Closed cards can also come back with Ctrl+Z">
           <Switch label="Ask before closing a card" checked={s.confirmClose} onChange={(v) => change({ confirmClose: v })} />
+        </Row>
+
+        <div className="set-h">Terminals</div>
+        <Row name="Lines of history" help="How far back you can scroll. More lines use more memory in every open terminal.">
+          <Select
+            label="Lines of history"
+            value={String(s.scrollback)}
+            onChange={(v) => change({ scrollback: Number(v) as Settings["scrollback"] })}
+            options={SCROLLBACK.map((n) => ({ value: String(n), label: n === 1000 ? "1,000 (least memory)" : `${n.toLocaleString("en-US")} (more memory)` }))}
+          />
         </Row>
 
         <div className="set-h">Editor</div>
