@@ -2,18 +2,21 @@
 
 use crate::error::AppError;
 use crate::git::diff::{raw_hunks, Side};
-use crate::git::exec::{run_git, Mode};
+use crate::git::exec::{run_git, Mode, PATHS_ON_STDIN};
 use crate::git::repo::check_in_repo;
 use std::path::Path;
 
 /// Adds whole files to the index; an empty list adds every change.
 pub fn stage(worktree: &Path, paths: &[String]) -> Result<(), AppError> {
-    let mut args = vec!["add", "-A", "--"];
-    args.extend(paths.iter().map(String::as_str));
     if paths.is_empty() {
-        args.push(".");
+        return run_git(worktree, Mode::Write, &["add", "-A", "--", "."], None).map(drop);
     }
-    run_git(worktree, Mode::Write, &args, None).map(drop)
+    with_paths(worktree, &["add", "-A"], paths)
+}
+
+/// Runs a git command that changes the index on `paths`.
+fn with_paths(worktree: &Path, args: &[&str], paths: &[String]) -> Result<(), AppError> {
+    run_git(worktree, Mode::Write, &[args, &PATHS_ON_STDIN].concat(), Some(paths.join("\0").as_bytes())).map(drop)
 }
 
 /// Removes files from the index, keeping the working files.
@@ -23,13 +26,8 @@ pub fn unstage(worktree: &Path, paths: &[String]) -> Result<(), AppError> {
     }
     // an unborn branch has no HEAD to restore from, so the files leave the index instead
     let born = run_git(worktree, Mode::Read, &["rev-parse", "--verify", "-q", "HEAD"], None).is_ok();
-    let mut args = if born {
-        vec!["restore", "--staged", "--"]
-    } else {
-        vec!["rm", "-q", "-r", "--cached", "--ignore-unmatch", "--"]
-    };
-    args.extend(paths.iter().map(String::as_str));
-    run_git(worktree, Mode::Write, &args, None).map(drop)
+    let args: &[&str] = if born { &["restore", "--staged"] } else { &["rm", "-q", "-r", "--cached", "--ignore-unmatch"] };
+    with_paths(worktree, args, paths)
 }
 
 /// Stages one block of a file. `Stale` when the block no longer exists.
@@ -186,6 +184,19 @@ mod tests {
         let idx = index_text(&repo);
         assert!(idx.contains("X2\n") && !idx.contains('\r'));
         assert_eq!(repo.read("a.txt"), edited);
+    }
+
+    #[test]
+    fn stages_and_unstages_more_paths_than_a_windows_command_line_holds() {
+        let repo = base();
+        let paths: Vec<String> = (0..300).map(|i| format!("{i}-{}.txt", "x".repeat(120))).collect();
+        for p in &paths {
+            repo.write(p, b"x\n");
+        }
+        stage(repo.path(), &paths).unwrap();
+        assert_eq!(status(repo.path()).unwrap().staged.len(), 300);
+        unstage(repo.path(), &paths[1..]).unwrap();
+        assert_eq!(status(repo.path()).unwrap().staged.len(), 1);
     }
 
     #[test]

@@ -52,10 +52,10 @@ pub fn discard(worktree: &Path, files: &[DiscardFile], backups: &Path) -> Result
     }
 
     // decided before anything moves, since a moved-aside file still counts as tracked
-    let mut ls = vec!["ls-files", "-z", "--"];
-    ls.extend(targets.iter().map(|(f, _)| f.path.as_str()));
-    let listed = run_git(worktree, Mode::Read, &ls, None)?;
-    let tracked: Vec<String> = String::from_utf8_lossy(&listed).split('\0').filter(|p| !p.is_empty()).map(String::from).collect();
+    // the whole index is listed, since `ls-files` takes paths only on its command line and thousands do not fit on Windows
+    let listed = run_git(worktree, Mode::Read, &["ls-files", "-z"], None)?;
+    let listed = String::from_utf8_lossy(&listed);
+    let tracked: std::collections::HashSet<&str> = listed.split('\0').collect();
     let git_dir = run_git(worktree, Mode::Read, &["rev-parse", "--absolute-git-dir"], None)?;
     let aside_root = PathBuf::from(String::from_utf8_lossy(&git_dir).trim()).join(ASIDE);
 
@@ -101,7 +101,7 @@ pub fn discard(worktree: &Path, files: &[DiscardFile], backups: &Path) -> Result
         return Err(e);
     }
 
-    let in_index: Vec<&str> = targets.iter().map(|(f, _)| f.path.as_str()).filter(|p| tracked.iter().any(|t| t == p)).collect();
+    let in_index: Vec<&str> = targets.iter().map(|(f, _)| f.path.as_str()).filter(|p| tracked.contains(p)).collect();
     let restored = if in_index.is_empty() { Ok(()) } else { put_back(worktree, &in_index) };
     let _ = std::fs::remove_dir_all(&aside);
     let _ = std::fs::remove_dir(&aside_root);
@@ -154,9 +154,7 @@ pub fn discard_hunk(worktree: &Path, path: &str, hunk_id: &str, backups: &Path) 
 
 /// Writes the staged version of tracked files that are missing; refuses (`Stale`) to replace any that exist.
 fn put_back(worktree: &Path, paths: &[&str]) -> Result<(), AppError> {
-    let mut args = vec!["checkout-index", "-q", "--"];
-    args.extend(paths);
-    match run_git(worktree, Mode::Write, &args, None) {
+    match run_git(worktree, Mode::Write, &["checkout-index", "-q", "-z", "--stdin"], Some(paths.join("\0").as_bytes())) {
         Err(AppError::Git { .. }) => Err(AppError::Stale),
         other => other.map(drop),
     }
@@ -244,6 +242,22 @@ mod tests {
     /// Twenty numbered lines, with line 2 and line 18 replaced when given.
     fn twenty(two: &str, eighteen: &str) -> Vec<u8> {
         (1..=20).map(|i| match i { 2 => format!("{two}\n"), 18 => format!("{eighteen}\n"), _ => format!("line{i}\n") }).collect::<String>().into_bytes()
+    }
+
+    #[test]
+    fn discards_more_paths_than_a_windows_command_line_holds() {
+        let (repo, backups) = base();
+        let names: Vec<String> = (0..300).map(|i| format!("{i}-{}.txt", "x".repeat(120))).collect();
+        for n in &names {
+            repo.write(n, b"old\n");
+        }
+        repo.commit_all("many");
+        for n in &names {
+            repo.write(n, b"new text\n");
+        }
+        let files: Vec<DiscardFile> = names.iter().map(|n| seen(&repo, n)).collect();
+        discard(repo.path(), &files, backups.path()).unwrap();
+        assert!(names.iter().all(|n| repo.read(n) == b"old\n"));
     }
 
     #[test]
