@@ -46,7 +46,7 @@ import { Shortcuts } from "./Shortcuts";
 import { GROUP_GAP, GROUP_HEADER, GROUP_PAD, groupByRepo, groupName } from "./groups";
 import { freeSpot } from "./settle";
 import {
-  absolute, applyGroups, groupAt, isCardNode, isGroupNode, SIZES, toCard, toGroup, toGroupNode, toNode,
+  absolute, applyGroups, groupAt, inBox, isCardNode, isGroupNode, SIZES, toCard, toGroup, toGroupNode, toNode,
   type BoardNode, type CardNode, type GroupNode,
 } from "./nodes";
 
@@ -75,10 +75,6 @@ const loadBoard = (board: SavedBoard): BoardNode[] =>
 
 /** The board point under a mouse or touch event. */
 const clientPoint = (e: MouseEvent | TouchEvent) => ("clientX" in e ? e : e.changedTouches[0]);
-
-/** True when `p` is inside the group's box. */
-const inBox = (g: GroupNode, p: { x: number; y: number }) =>
-  p.x >= g.position.x && p.x <= g.position.x + (g.width ?? 0) && p.y >= g.position.y && p.y <= g.position.y + (g.height ?? 0);
 
 const box = (n: BoardNode) => ({ x: n.position.x, y: n.position.y, w: n.width ?? 0, h: n.height ?? 0 });
 const INSIDE = { x: GROUP_PAD, y: GROUP_HEADER + GROUP_PAD };
@@ -542,7 +538,7 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
     return guides(box(current), list.filter((n) => !n.parentId && n.id !== node.id && !n.hidden).map(box));
   };
 
-  const onNodeDragStop = (e: MouseEvent | TouchEvent, node: BoardNode) => {
+  const onNodeDragStop = (e: MouseEvent | TouchEvent, node: BoardNode, dragged: BoardNode[]) => {
     // a group dropped onto others pushes them aside
     if (!isCardNode(node)) return setNodes((list) => applyGroups(list, node.id));
     const c = clientPoint(e);
@@ -556,8 +552,14 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
       if (own && inBox(own, p)) return applyGroups(nestle(list, node.id), node.id);
       const target = groupAt(list, p, node.parentId);
       if (target) {
-        const at = absolute(current, list);
-        return applyGroups(nestle(joinGroup(list, node.id, target.id, { x: at.x - target.position.x, y: at.y - target.position.y }), node.id), node.id);
+        // every selected card dragged along goes into the group too
+        let next = list;
+        for (const d of list) {
+          if (!isCardNode(d) || d.parentId === target.id || (d !== current && !dragged.some((n) => n.id === d.id))) continue;
+          const at = absolute(d, list);
+          next = joinGroup(next, d.id, target.id, { x: at.x - target.position.x, y: at.y - target.position.y });
+        }
+        return applyGroups(nestle(next, node.id), node.id);
       }
       if (own) return applyGroups(leaveGroup(list, node.id, absolute(current, list)), node.id);
       // a loose card lands aligned with a nearby card's edge or centre, and pushes aside what it covers

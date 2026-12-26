@@ -99,9 +99,11 @@ export function absolute(node: BoardNode, list: BoardNode[]): { x: number; y: nu
   return parent ? { x: parent.position.x + node.position.x, y: parent.position.y + node.position.y } : node.position;
 }
 
+/** True when `p` is inside the group's box. */
+export const inBox = (g: GroupNode, p: { x: number; y: number }) =>
+  p.x >= g.position.x && p.x <= g.position.x + (g.width ?? 0) && p.y >= g.position.y && p.y <= g.position.y + (g.height ?? 0);
+
 /** The group whose box holds `point`, if any. */
 export function groupAt(list: BoardNode[], point: { x: number; y: number }, except?: string): GroupNode | undefined {
-  return list.filter(isGroupNode).find((g) => g.id !== except
-    && point.x >= g.position.x && point.x <= g.position.x + (g.width ?? 0)
-    && point.y >= g.position.y && point.y <= g.position.y + (g.height ?? 0));
+  return list.filter(isGroupNode).find((g) => g.id !== except && inBox(g, point));
 }
