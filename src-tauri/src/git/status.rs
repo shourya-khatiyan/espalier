@@ -55,7 +55,8 @@ pub fn status_without_counts(worktree: &Path) -> Result<RepoStatus, AppError> {
     let out = run_git(
         worktree,
         Mode::Read,
-        &["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"],
+        // renames are found whatever `status.renames` says, as the line counts below pair them too
+        &["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", "--find-renames"],
         None,
     )?;
     Ok(parse(&String::from_utf8_lossy(&out), worktree))
@@ -189,6 +190,16 @@ mod tests {
         repo.write("a.txt", b"one\n");
         repo.commit_all("init");
         repo
+    }
+
+    #[test]
+    fn a_staged_rename_is_one_row_with_counts_when_the_user_turned_renames_off() {
+        let repo = base();
+        repo.git(&["config", "status.renames", "false"]);
+        repo.git(&["mv", "a.txt", "b.txt"]);
+        let s = status(repo.path()).unwrap();
+        assert_eq!(paths(&s.staged), ["b.txt"]);
+        assert_eq!((s.staged[0].code, s.staged[0].added, s.staged[0].deleted), ('R', Some(0), Some(0)));
     }
 
     #[test]
