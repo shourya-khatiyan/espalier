@@ -10,7 +10,7 @@ import { Icon } from "../ui/Icon";
 const INSET = 28;
 const SPREAD = 40;
 
-/** `ids` are the cards to point at; `onSeen` gets the ones now on screen or gone, to stop pointing at. */
+/** `ids` are the cards to point at; `onSeen` gets the ones now on screen, to stop pointing at. */
 export function OffscreenArrows({ ids, pane, onSeen }: { ids: string[]; pane: RefObject<HTMLDivElement | null>; onSeen: (ids: string[]) => void }) {
   const flow = useReactFlow();
   const { x, y, zoom } = useViewport();
@@ -27,10 +27,8 @@ export function OffscreenArrows({ ids, pane, onSeen }: { ids: string[]; pane: Re
   const arrows: { id: string; to: string; name: string; at: { x: number; y: number; angle: number }; side: string }[] = [];
   for (const id of ids) {
     const node = flow.getInternalNode(id);
-    if (!node) {
-      seen.push(id);
-      continue;
-    }
+    // the canvas learns of a new card a render after the board does; a closed card just gets no arrow
+    if (!node) continue;
     // a card in a collapsed group is hidden: point at its group
     const target = node.hidden && node.parentId ? flow.getInternalNode(node.parentId) : node;
     const w = target?.measured.width;

@@ -95,7 +95,7 @@ export function GroupFrame({ id, data }: NodeProps<GroupNode>) {
           <span className="title">{name}</span>
           <span className="meta">
             <span>{summary}</span>
-            {needYou > 0 && <span className="badge need"><i aria-hidden />{needYou} need you</span>}
+            {needYou > 0 && <span className="badge need"><i aria-hidden />{needYou} need{needYou === 1 ? "s" : ""} you</span>}
             {!repo && done > 0 && (
               <span className="badge done">
                 <Icon name="ci-check" size={14} />
@@ -115,12 +115,14 @@ export function GroupFrame({ id, data }: NodeProps<GroupNode>) {
               label="Group menu"
               items={repo
                 ? [
+                  { kind: "item", label: "Add card", icon: Plus, run: () => showAddCard(id) },
                   { kind: "item", label: "Reset layout", icon: LayoutTemplate, run: () => resetLayout(id) },
                   { kind: "item", label: "Ungroup", icon: Layers, run: () => ungroup(id) },
                   { kind: "sep" },
                   { kind: "item", label: "Close group", icon: X, danger: true, run: () => closeGroup(id) },
                 ]
                 : [
+                  { kind: "item", label: "Add card", icon: Plus, run: () => showAddCard(id) },
                   { kind: "item", label: "Rename", icon: Pencil, run: rename },
                   { kind: "item", label: "Ungroup", icon: Layers, run: () => ungroup(id) },
                   { kind: "sep" },

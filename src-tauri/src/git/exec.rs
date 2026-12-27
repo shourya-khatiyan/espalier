@@ -18,8 +18,12 @@ pub enum Mode {
     Write,
 }
 
+/// Makes git read its paths from stdin, each ended by a NUL byte: thousands of paths do not fit on a Windows command line.
+pub const PATHS_ON_STDIN: [&str; 2] = ["--pathspec-from-file=-", "--pathspec-file-nul"];
+
 /// Starts a command without flashing a console window on Windows.
 pub fn hidden_command(program: &str) -> Command {
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut cmd = Command::new(program);
     #[cfg(windows)]
     {
@@ -100,9 +104,9 @@ pub fn run_git_both(cwd: &Path, mode: Mode, args: &[&str], stdin: Option<&[u8]>)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("LC_ALL", "C")
         .args(["-c", "core.quotepath=false"]);
-    // file names after "--" are taken literally; other commands keep it off because
+    // file names after "--" or on stdin are taken literally; other commands keep it off because
     // git passes it on to its helpers, which breaks the magic paths `stash -u` uses
-    if args.contains(&"--") {
+    if args.contains(&"--") || args.contains(&PATHS_ON_STDIN[0]) {
         cmd.arg("--literal-pathspecs");
     }
     if mode == Mode::Read {

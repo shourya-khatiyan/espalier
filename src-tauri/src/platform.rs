@@ -1,6 +1,16 @@
 //! Operating-system specific helpers, one small function per concern.
 //! Other systems get a no-op so callers never need their own `cfg`.
 
+/// Whether a left click on the tray icon opens its menu (the macOS habit).
+pub fn tray_menu_on_left_click() -> bool {
+    cfg!(target_os = "macos")
+}
+
+/// Whether a left click on the tray icon brings the window back (the Windows habit).
+pub fn tray_click_opens_window() -> bool {
+    cfg!(windows)
+}
+
 /// Shows `count` (the "need you" number) on the taskbar or dock button, or nothing at 0.
 /// Windows draws it as an overlay icon; macOS and Linux use the system badge.
 pub fn set_badge(window: &tauri::WebviewWindow, count: usize) {

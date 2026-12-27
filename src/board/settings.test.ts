@@ -10,7 +10,7 @@ describe("settings", () => {
       counts: false,
       fetchMinutes: 30,
     });
-    expect(DEFAULTS).toEqual({ counts: true, treeByDefault: false, alwaysShowButtons: false, idleMinutes: 5, fetchMinutes: 15, confirmClose: true });
+    expect(DEFAULTS).toEqual({ counts: true, treeByDefault: false, alwaysShowButtons: false, idleMinutes: 5, fetchMinutes: 15, confirmClose: true, scrollback: 1000 });
   });
 });
 

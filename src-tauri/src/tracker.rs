@@ -145,16 +145,26 @@ impl Tracker {
 
     /// Reads the repo groups from a new boards file and re-lists their worktrees.
     pub fn reload(&self, boards: &Value) {
-        self.lock().groups = repo_groups(boards);
+        self.set_groups(boards);
         self.relist();
     }
 
+    /// Reads the repo groups from a new boards file; their worktrees stay as they were until `relist`.
+    pub fn set_groups(&self, boards: &Value) {
+        self.lock().groups = repo_groups(boards);
+    }
+
     /// Re-lists the worktrees of every repo group. A folder that is missing or not a repo is skipped.
+    /// Drops its result when the groups changed meanwhile: whoever changed them lists again.
     pub fn relist(&self) {
         let groups = self.lock().groups.clone();
         let mut repos: Vec<Repo> = Vec::new();
+        let mut all_opened = true;
         for g in &groups {
-            let Ok(info) = repo::open_repo(Path::new(&g.repo_path)) else { continue };
+            let Ok(info) = repo::open_repo(Path::new(&g.repo_path)) else {
+                all_opened = false;
+                continue;
+            };
             let repo = match repos.iter_mut().position(|r| r.id == info.id) {
                 Some(i) => &mut repos[i],
                 None => {
@@ -174,9 +184,19 @@ impl Tracker {
         }
         let now = Instant::now();
         let mut inner = self.lock();
+        if inner.groups != groups {
+            return;
+        }
         // worktrees never counted get a count on the next tick
         for (path, _, _) in repos.iter().flat_map(|r| &r.worktrees) {
             inner.recount.entry(path.clone()).or_insert((now.checked_sub(RECOUNT_GAP).unwrap_or(now), true));
+        }
+        // a repository that did not open just now keeps what is known about it
+        if all_opened {
+            let listed: HashSet<&String> = repos.iter().flat_map(|r| &r.worktrees).map(|(path, _, _)| path).collect();
+            inner.entries.retain(|path, _| listed.contains(path));
+            inner.recount.retain(|path, _| listed.contains(path));
+            inner.seen.retain(|path| listed.contains(path));
         }
         inner.repos = repos;
     }
@@ -310,7 +330,7 @@ pub fn start(app: &AppHandle) {
     std::thread::spawn(move || {
         let tracker = app.state::<Tracker>();
         if let Ok(dir) = app.path().app_data_dir()
-            && let Ok(boards) = crate::store::load_boards(&dir)
+            && let Some(boards) = crate::store::peek_boards(&dir)
         {
             tracker.reload(&boards);
         }

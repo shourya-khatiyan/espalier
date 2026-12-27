@@ -24,23 +24,38 @@ function Review({ value }: { value: string }) {
   return null;
 }
 
+/** Check runs already read, by repository and PR number, so redrawing the list does not ask GitHub again. */
+const readRuns = new Map<string, Record<number, CheckRun[]>>();
+
+/** Rows drawn at first, and added by each "Show more". */
+const PAGE = 20;
+
 /** The list of `prs` of the repository at `repoPath`. Failing PRs get their check runs read once, to count the failures. */
 export function PrList({ repoPath, prs, error, tab, setTab, filter, setFilter, theme, onOpen }: {
   repoPath: string; prs: Pr[] | undefined; error: string; tab: PrState; setTab: (t: PrState) => void;
   filter: PrFilter; setFilter: (f: PrFilter) => void; theme: "dark" | "light"; onOpen: (pr: Pr) => void;
 }) {
   const now = Date.now() / 1000;
-  const [runs, setRuns] = useState<Record<number, CheckRun[]>>({});
+  const [runs, setRuns] = useState<Record<number, CheckRun[]>>(() => readRuns.get(repoPath) ?? {});
   const failing = (prs ?? []).filter((p) => p.checks === "Fail").map((p) => p.number).join(",");
   useEffect(() => {
     let stale = false;
     for (const n of failing.split(",").filter(Boolean).map(Number)) {
-      prChecks(repoPath, n).then((r) => !stale && setRuns((all) => ({ ...all, [n]: r })), () => {});
+      if (readRuns.get(repoPath)?.[n]) continue;
+      prChecks(repoPath, n).then((r) => {
+        readRuns.set(repoPath, { ...readRuns.get(repoPath), [n]: r });
+        if (!stale) setRuns((all) => ({ ...all, [n]: r }));
+      }, () => {});
     }
     return () => {
       stale = true;
     };
   }, [repoPath, failing]);
+  // back to one page when another list is shown
+  const view = `${repoPath} ${tab} ${filter}`;
+  const [more, setMore] = useState({ view, rows: PAGE });
+  const rows = more.view === view ? more.rows : PAGE;
+  const hidden = (prs?.length ?? 0) - rows;
   const count = prs && !error ? `${prs.length} ` : "";
   return (
     <>
@@ -83,7 +98,7 @@ export function PrList({ repoPath, prs, error, tab, setTab, filter, setFilter, t
       {error && <p className="error">{error}</p>}
       {!prs && !error && <Skeleton rows={4} text="Getting pull requests from GitHub…" />}
       {prs?.length === 0 && <p className="muted">No {tab.toLowerCase()} pull requests.</p>}
-      {prs?.map((pr) => {
+      {prs?.slice(0, rows).map((pr) => {
         const [icon, cls, state] = stateIcon(pr);
         const chip = checksChip(pr.checks, runs[pr.number]);
         const when = Date.parse(pr.created_at) / 1000;
@@ -107,6 +122,11 @@ export function PrList({ repoPath, prs, error, tab, setTab, filter, setFilter, t
           </button>
         );
       })}
+      {hidden > 0 && (
+        <button type="button" className="btn pr-more" onClick={() => setMore({ view, rows: rows + PAGE })}>
+          Show {Math.min(PAGE, hidden)} more ({hidden} left)
+        </button>
+      )}
     </>
   );
 }

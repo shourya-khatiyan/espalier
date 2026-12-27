@@ -14,6 +14,11 @@ pub fn load_boards(dir: &Path) -> Result<Value, AppError> {
     load_json(dir, FILE)
 }
 
+/// The boards for a reader that must not touch the file: a missing or damaged one gives `None`.
+pub fn peek_boards(dir: &Path) -> Option<Value> {
+    serde_json::from_slice(&std::fs::read(dir.join(FILE)).ok()?).ok()
+}
+
 /// Saves the boards, replacing the file only once the new one is fully written.
 pub fn save_boards(dir: &Path, boards: &Value) -> Result<(), AppError> {
     save_json(dir, FILE, boards)

@@ -15,8 +15,14 @@ export const SLOT_MIN: Record<Slot, { w: number; h: number }> = {
   terminal: { w: 600, h: 160 },
 };
 
-/** The size a new repo group starts at. */
-export const REPO_GROUP_SIZE = { w: 1400, h: 900 };
+/** The largest size a new repo group starts at. */
+const REPO_GROUP_SIZE = { w: 1400, h: 900 };
+
+/** The size for a new or reset repo group: 1400 × 900, or less so all of it fits a canvas of `view` at 100% zoom
+ * with a small margin. */
+export const repoGroupSize = (view?: { width: number; height: number }) => (view
+  ? { w: Math.min(REPO_GROUP_SIZE.w, Math.floor(view.width * 0.94)), h: Math.min(REPO_GROUP_SIZE.h, Math.floor(view.height * 0.94)) }
+  : REPO_GROUP_SIZE);
 
 /** Layout A for a group of `size`: a top row (62% of the inner height) split 28% / 42% / 30% into Worktrees,
  * Changes and Pull requests, and the Terminal across the whole bottom row. Positions are relative to the group;
@@ -56,6 +62,12 @@ export function findRepoGroup(boards: SavedBoards, repoPath: string, current: st
     if (g) return { board: b.name, groupId: g.id };
   }
   return null;
+}
+
+/** The board and group to show a worktree on: the one on board `current` when there is one, else the first.
+ * `boards` are [board, group] pairs and must not be empty. */
+export function pickBoard(boards: [string, string][], current: string): [string, string] {
+  return boards.find(([b]) => b === current) ?? boards[0];
 }
 
 /** The repository a plain group could become a repo group for: the one of its Worktrees card. Null for a repo

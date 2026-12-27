@@ -10,6 +10,15 @@ export function visibleShare(r: Rect, pane: Pane): number {
   return r.w * r.h > 0 ? (w * h) / (r.w * r.h) : 0;
 }
 
+/** True when the board rectangle `r` is in the pane or within `margin` screen pixels of it, with the
+ * board at `transform` ([x, y, zoom]). False while the pane has no size yet. */
+export function isNear(r: Rect, [tx, ty, zoom]: readonly [number, number, number], pane: Pane, margin = 200): boolean {
+  if (!pane.w || !pane.h) return false;
+  const x = r.x * zoom + tx;
+  const y = r.y * zoom + ty;
+  return x < pane.w + margin && y < pane.h + margin && x + r.w * zoom > -margin && y + r.h * zoom > -margin;
+}
+
 /** Where the line from the pane's centre to the card's centre leaves the pane, `inset` pixels in,
  * and the line's angle in degrees (0 points right, 90 down). */
 export function edgePoint(r: Rect, pane: Pane, inset: number): { x: number; y: number; angle: number } {

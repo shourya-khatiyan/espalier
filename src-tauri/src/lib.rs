@@ -1,6 +1,7 @@
 //! Espalier backend: runs git and gh and serves the results to the interface.
 
 use serde::Serialize;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
 
@@ -29,6 +30,36 @@ static PENDING: Mutex<(bool, Vec<(String, serde_json::Value)>)> = Mutex::new((fa
 /// How long a rebuilt page has to collect held events before they are sent anyway.
 const PENDING_WAIT: std::time::Duration = std::time::Duration::from_secs(8);
 
+/// The close the page is answering (a number per close), or 0 when none is.
+static CLOSING: AtomicU64 = AtomicU64::new(0);
+
+/// How long the page has to save its last edits before the window closes without it. Longer than the
+/// 2.5 s the first close shows its note.
+const CLOSE_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Asks the page to save its last edits and then call `hide_window`; with `note` it first says that Espalier
+/// stays in the tray. A page that does not answer is closed anyway.
+fn request_close(app: &AppHandle, note: bool) {
+    static CLOSES: AtomicU64 = AtomicU64::new(1);
+    let this = CLOSES.fetch_add(1, Ordering::SeqCst);
+    if CLOSING.compare_exchange(0, this, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+        return;
+    }
+    let _ = app.emit("close-requested", note);
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(CLOSE_WAIT);
+        if CLOSING.load(Ordering::SeqCst) == this {
+            let _ = commands::hide_window(app);
+        }
+    });
+}
+
+/// Ends the close being answered. False when there is none: the window was closed already, or shown again meanwhile.
+pub(crate) fn take_close() -> bool {
+    CLOSING.swap(0, Ordering::SeqCst) != 0
+}
+
 /// Closes the main window to the tray. The web view is destroyed to free its memory; shells,
 /// watching and the tracker keep running in Rust, and `show_main` builds the window again.
 pub fn hide_main(app: &AppHandle) {
@@ -45,6 +76,7 @@ pub fn hide_main(app: &AppHandle) {
 
 /// Brings the main window back: shown and focused, built again first when it was closed to the tray.
 pub fn show_main(app: &AppHandle) {
+    take_close();
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
@@ -56,6 +88,8 @@ pub fn show_main(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         if build_main(&app).is_err() {
+            // no window will collect them, so stop holding events
+            take_pending();
             return;
         }
         std::thread::sleep(PENDING_WAIT);
@@ -116,22 +150,14 @@ pub fn run() {
             }
         }))
         .on_window_event(|window, event| {
-            // with "close to tray" on, closing hides the window; the first time the front end shows a
-            // note first and then calls `hide_window`. With it off, closing quits.
+            // the page saves first, then calls `hide_window`, which hides the window or quits
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
                 && window.label() == "main"
                 && let Some(prefs) = window.try_state::<std::sync::Mutex<prefs::Prefs>>()
             {
                 let prefs = prefs.lock().unwrap_or_else(|e| e.into_inner()).clone();
                 api.prevent_close();
-                if !prefs.close_to_tray {
-                    return window.app_handle().exit(0);
-                }
-                if prefs.tips_seen.iter().any(|t| t == "tray") {
-                    hide_main(window.app_handle());
-                } else {
-                    let _ = window.emit("close-requested", ());
-                }
+                request_close(window.app_handle(), prefs.close_to_tray && !prefs.tips_seen.iter().any(|t| t == "tray"));
             }
         })
         .manage(commands::OpenRequest(std::sync::Mutex::new(start_folder)))
@@ -224,6 +250,7 @@ pub fn run() {
             commands::hide_window,
             commands::take_pending_events,
             terminal::term_open,
+            terminal::term_running,
             terminal::term_write,
             terminal::term_resize,
             terminal::term_close,

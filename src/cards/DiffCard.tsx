@@ -7,6 +7,7 @@ import { useBoard } from "../board/context";
 import { CardHeader } from "../board/CardHeader";
 import { DiffView, ModeSwitch, targetLabel, useDiffMode } from "./DiffView";
 import { useAction } from "./useAction";
+import { Drawn } from "../board/Drawn";
 
 /** Old and new version of one file, side by side or inline. */
 export function DiffCard({ card }: { card: Card }) {
@@ -23,7 +24,7 @@ export function DiffCard({ card }: { card: Card }) {
         )}
         <ModeSwitch inline={inline} toggle={toggle} />
       </CardHeader>
-      <div className="card-body nodrag nowheel nopan">{target && <DiffView target={target} inline={inline} theme={theme} />}</div>
+      <div className="card-body nodrag nowheel nopan"><Drawn>{target && <DiffView target={target} inline={inline} theme={theme} />}</Drawn></div>
     </>
   );
 }

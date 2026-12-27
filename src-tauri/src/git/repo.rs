@@ -376,9 +376,12 @@ mod tests {
     #[test]
     fn rejects_paths_outside_the_worktree() {
         let repo = TempRepo::new();
-        for bad in ["../x", "a/../../x", "C:/Windows/x", "/etc/x", "", ".git/config"] {
+        for bad in ["../x", "a/../../x", "/etc/x", "", ".git/config"] {
             assert!(matches!(check_in_repo(repo.path(), bad), Err(AppError::Refused(_))), "{bad}");
         }
+        // only Windows reads a drive letter as a place outside the worktree
+        #[cfg(windows)]
+        assert!(matches!(check_in_repo(repo.path(), "C:/Windows/x"), Err(AppError::Refused(_))));
         assert!(check_in_repo(repo.path(), "dir/a b.txt").is_ok());
     }
 

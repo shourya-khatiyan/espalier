@@ -14,12 +14,15 @@ export type Settings = {
   fetchMinutes: 0 | 5 | 15 | 30;
   /** Ask before closing a card. */
   confirmClose: boolean;
+  /** Lines of output each terminal keeps for scrolling back; more lines use more memory. */
+  scrollback: 1000 | 5000 | 10000;
 };
 
-export const DEFAULTS: Settings = { counts: true, treeByDefault: false, alwaysShowButtons: false, idleMinutes: 5, fetchMinutes: 15, confirmClose: true };
+export const DEFAULTS: Settings = { counts: true, treeByDefault: false, alwaysShowButtons: false, idleMinutes: 5, fetchMinutes: 15, confirmClose: true, scrollback: 1000 };
 const KEY = "espalier.settings";
 const IDLE = [0, 2, 5, 10, 15];
 const FETCH = [0, 5, 15, 30];
+export const SCROLLBACK = [1000, 5000, 10000];
 
 /** Settings from the stored text; anything missing, unknown or of the wrong kind takes its default. */
 export function readSettings(raw: string | null): Settings {
@@ -39,6 +42,7 @@ export function readSettings(raw: string | null): Settings {
     idleMinutes: pick("idleMinutes", IDLE),
     fetchMinutes: pick("fetchMinutes", FETCH),
     confirmClose: bool("confirmClose"),
+    scrollback: pick("scrollback", SCROLLBACK),
   };
 }
 

@@ -22,7 +22,7 @@ export function CardHeader({ id, kind, title, repo, pill, meta, badges, menu, ch
     label: "Group",
     icon: Layers,
     items: [
-      ...groups.filter((g) => g.id !== inGroup).map((g): MenuItem => ({ kind: "item", label: `Move to ${g.name}`, icon: Layers, run: () => moveToGroup(id, g.id) })),
+      ...groups.filter((g) => g.id !== inGroup && !g.repo).map((g): MenuItem => ({ kind: "item", label: `Move to ${g.name}`, icon: Layers, run: () => moveToGroup(id, g.id) })),
       { kind: "item", label: "New group with this card", icon: Plus, run: () => moveToGroup(id, "new") },
       ...(inGroup ? [{ kind: "item", label: "Remove from group", icon: X, run: () => moveToGroup(id, null) } as MenuItem] : []),
     ],

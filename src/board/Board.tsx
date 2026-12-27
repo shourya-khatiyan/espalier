@@ -16,6 +16,7 @@ import { AddCardDialog } from "./AddCardDialog";
 import { useBackground } from "./useBackground";
 import { Icon } from "../ui/Icon";
 import { alert, askName, Button, confirm, Dialog, toast } from "../ui/kit";
+import { coalesce } from "../cards/logic/coalesce";
 import { nextStep, summarize } from "../cards/summarize";
 import type { Theme } from "../ui/theme";
 import { GRID, tidy } from "./tidy";
@@ -30,8 +31,8 @@ import { loadPrefs, markTip, usePrefs } from "./prefs";
 import { nextTip } from "./tips";
 import { Welcome } from "./Welcome";
 import {
-  baseName, convertible, findRepoGroup, layoutRepoGroup, missingSlots, recentRepos, rememberRepo, REPO_GROUP_SIZE,
-  repoGroupCards, slotOf, spotWorktree, type Slot,
+  baseName, convertible, findRepoGroup, pickBoard, layoutRepoGroup, missingSlots, recentRepos, rememberRepo, repoGroupCards, repoGroupSize,
+  slotOf, spotWorktree, type Slot,
 } from "./repoGroup";
 import { useSettings } from "./settings";
 import { MAX_ZOOM, MIN_ZOOM, visibleShare, type View } from "./zoom";
@@ -45,7 +46,7 @@ import { Shortcuts } from "./Shortcuts";
 import { GROUP_GAP, GROUP_HEADER, GROUP_PAD, groupByRepo, groupName } from "./groups";
 import { freeSpot } from "./settle";
 import {
-  absolute, applyGroups, groupAt, isCardNode, isGroupNode, SIZES, toCard, toGroup, toGroupNode, toNode,
+  absolute, applyGroups, groupAt, inBox, isCardNode, isGroupNode, SIZES, toCard, toGroup, toGroupNode, toNode,
   type BoardNode, type CardNode, type GroupNode,
 } from "./nodes";
 
@@ -74,10 +75,6 @@ const loadBoard = (board: SavedBoard): BoardNode[] =>
 
 /** The board point under a mouse or touch event. */
 const clientPoint = (e: MouseEvent | TouchEvent) => ("clientX" in e ? e : e.changedTouches[0]);
-
-/** True when `p` is inside the group's box. */
-const inBox = (g: GroupNode, p: { x: number; y: number }) =>
-  p.x >= g.position.x && p.x <= g.position.x + (g.width ?? 0) && p.y >= g.position.y && p.y <= g.position.y + (g.height ?? 0);
 
 const box = (n: BoardNode) => ({ x: n.position.x, y: n.position.y, w: n.width ?? 0, h: n.height ?? 0 });
 const INSIDE = { x: GROUP_PAD, y: GROUP_HEADER + GROUP_PAD };
@@ -201,11 +198,11 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
 
   /** Adds `card` where it covers nothing. In a group: the free space nearest `beside` (or the group's
    * first free spot). On the board: right of `beside`, else below it, else the nearest free spot;
-   * with no `beside`, right of everything. */
-  const place = useCallback((list: BoardNode[], card: Omit<Card, "x" | "y">, beside?: BoardNode) => {
+   * with no `beside`, right of everything. `into` puts it inside a repo group too. */
+  const place = useCallback((list: BoardNode[], card: Omit<Card, "x" | "y">, beside?: BoardNode, into = false) => {
     const size = { w: card.w, h: card.h };
-    // a repo group's slots are fixed, so cards opened from it go beside it
-    const group = card.groupId ? list.find((n): n is GroupNode => n.id === card.groupId && isGroupNode(n) && !n.data.group.repo) : undefined;
+    // a repo group's slots are fixed, so cards opened from it go beside it, unless it was picked to add into
+    const group = card.groupId ? list.find((n): n is GroupNode => n.id === card.groupId && isGroupNode(n) && (into || !n.data.group.repo)) : undefined;
     let at: { x: number; y: number };
     if (group) {
       const near = beside?.parentId === group.id ? { x: beside.position.x + (beside.width ?? 0) + GROUP_GAP, y: beside.position.y } : INSIDE;
@@ -229,9 +226,9 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
   }, []);
 
   // groups for menus, as text so the actions only change when a group's name or repository does
-  const groupKey = nodes.filter(isGroupNode).filter((g) => !g.data.group.repo).map((g) => {
+  const groupKey = nodes.filter(isGroupNode).map((g) => {
     const repos = [...new Set(g.data.cards.map((c) => c.repoPath))];
-    return [g.id, groupName(g.data.group, g.data.cards), repos.length === 1 ? repos[0] : ""].join("\t");
+    return [g.id, g.data.group.repo?.name ?? groupName(g.data.group, g.data.cards), g.data.group.repo?.path ?? (repos.length === 1 ? repos[0] : ""), g.data.group.repo ? "repo" : ""].join("\t");
   }).join("\n");
 
   const actions = useMemo<BoardActions>(() => {
@@ -244,7 +241,7 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
       setNodes((list) => {
         const beside = list.find((n) => n.id === from);
         // a card opened from a grouped card joins that group
-        return place(list, { ...card, id, w, h, groupId: card.groupId ?? beside?.parentId }, beside);
+        return place(list, { ...card, id, w, h, groupId: card.groupId ?? beside?.parentId }, beside, Boolean(card.groupId));
       });
     };
     const pulse = (id: string) => {
@@ -271,6 +268,8 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
       void flow.fitView({ nodes: [{ id }], maxZoom: 1, padding: 0.06, duration: duration() });
       flash(document.querySelector(`.react-flow__node[data-id="${id}"] ${offer ? ".group-offer" : ".group"}`));
     }, 150);
+    /** The size for a new or reset repo group in the canvas as it is now. */
+    const groupSize = () => repoGroupSize(pane.current?.getBoundingClientRect());
     /** Puts the first card of each slot of group `id` in its slot, for a group of `size`. */
     const fit = (list: BoardNode[], id: string, size: { w: number; h: number }): BoardNode[] => {
       const slots = layoutRepoGroup(size);
@@ -351,8 +350,8 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
           return place(list, { id, kind: "diff", repoId, repoName, repoPath, source: fromId, target, groupId: source.parentId ?? groupId, w, h }, source);
         }),
       groups: groupKey ? groupKey.split("\n").map((l) => {
-        const [id, name, repoPath] = l.split("\t");
-        return { id, name, repoPath: repoPath || undefined };
+        const [id, name, repoPath, repo] = l.split("\t");
+        return { id, name, repoPath: repoPath || undefined, repo: Boolean(repo) };
       }) : [],
       groupOf: (id) => nodesNow.current.find((n) => n.id === id)?.parentId,
       moveToGroup: (id, group) =>
@@ -409,7 +408,10 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
           return;
         }
         if (hit) {
-          if (hit.board !== boardName.current) switchRef.current(hit.board);
+          if (hit.board !== boardName.current) {
+            switchRef.current(hit.board);
+            toast.note(`${repo.name} is already open on "${hit.board}", so Espalier switched to that board.`);
+          }
           showGroup(hit.groupId);
           return;
         }
@@ -419,7 +421,7 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
           id, title: "", color: null, collapsed: false, x: right, y: 0, free: true, repo,
           seenWorktrees: found.repo.worktrees.map((w) => w.path),
         });
-        const cards = repoGroupCards(repo, id).map((c) => toNode({ ...c, id: newId() }));
+        const cards = repoGroupCards(repo, id, groupSize()).map((c) => toNode({ ...c, id: newId() }));
         history.current.push(boardName.current, { removed: false, ids: [id], taken: [] });
         if (!nodesNow.current.some(isCardNode)) nameAfter.current(repo.name);
         setNodes((list) => applyGroups([group, ...list, ...cards], id));
@@ -441,7 +443,7 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
           const card = nodesNow.current.find((n) => isCardNode(n) && n.data.card.kind === "changes" && n.data.card.worktree === worktree);
           return card ? pulse(card.id) : undefined;
         }
-        const [board, group] = v.boards.find(([b]) => b === boardName.current) ?? v.boards[0];
+        const [board, group] = pickBoard(v.boards, boardName.current);
         if (board !== boardName.current) switchRef.current(board);
         // being shown does not count as seen
         setNodes((list) => {
@@ -465,7 +467,7 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
       resetLayout: (id) =>
         setNodes((list) => {
           const g = groupNode(list, id);
-          return g?.data.group.repo ? applyGroups(fit(fillSlots(list, g), id, REPO_GROUP_SIZE), id) : list;
+          return g?.data.group.repo ? applyGroups(fit(fillSlots(list, g), id, groupSize()), id) : list;
         }),
       resizeRepoGroup: (id, size) => setNodes((list) => applyGroups(fit(list, id, size), id)),
       convertGroup: async (id) => {
@@ -496,7 +498,7 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
               if (slot === "changes") next = next.map((x) => (x.id === n.id && isCardNode(x) ? { ...x, data: { card: { ...x.data.card, spot: true } } } : x));
             } else next = leaveGroup(next, n.id, absolute(n, list));
           }
-          return applyGroups(fit(fillSlots(next, groupNode(next, id)!), id, REPO_GROUP_SIZE), id);
+          return applyGroups(fit(fillSlots(next, groupNode(next, id)!), id, groupSize()), id);
         });
         rememberRepo(repo.path);
         showGroup(id);
@@ -536,7 +538,7 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
     return guides(box(current), list.filter((n) => !n.parentId && n.id !== node.id && !n.hidden).map(box));
   };
 
-  const onNodeDragStop = (e: MouseEvent | TouchEvent, node: BoardNode) => {
+  const onNodeDragStop = (e: MouseEvent | TouchEvent, node: BoardNode, dragged: BoardNode[]) => {
     // a group dropped onto others pushes them aside
     if (!isCardNode(node)) return setNodes((list) => applyGroups(list, node.id));
     const c = clientPoint(e);
@@ -550,8 +552,14 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
       if (own && inBox(own, p)) return applyGroups(nestle(list, node.id), node.id);
       const target = groupAt(list, p, node.parentId);
       if (target) {
-        const at = absolute(current, list);
-        return applyGroups(nestle(joinGroup(list, node.id, target.id, { x: at.x - target.position.x, y: at.y - target.position.y }), node.id), node.id);
+        // every selected card dragged along goes into the group too
+        let next = list;
+        for (const d of list) {
+          if (!isCardNode(d) || d.parentId === target.id || (d !== current && !dragged.some((n) => n.id === d.id))) continue;
+          const at = absolute(d, list);
+          next = joinGroup(next, d.id, target.id, { x: at.x - target.position.x, y: at.y - target.position.y });
+        }
+        return applyGroups(nestle(next, node.id), node.id);
       }
       if (own) return applyGroups(leaveGroup(list, node.id, absolute(current, list)), node.id);
       // a loose card lands aligned with a nearby card's edge or centre, and pushes aside what it covers
@@ -587,14 +595,17 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
   }, [setNodes]);
 
   const latest = useRef<SavedBoards | null>(null);
+  // one save at a time, always of the newest boards, so an older save never lands last
+  const save = useMemo(() => coalesce(async () => {
+    if (latest.current && !savingOff.current) await api.saveBoards(latest.current);
+  }), []);
   useEffect(() => {
     if (!saved) return;
     const cards = nodes.filter(isCardNode).map(toCard);
     const groups = nodes.filter(isGroupNode).map(toGroup);
     const next = { ...saved, boards: saved.boards.map((b) => (b.name === saved.current ? { ...b, cards, groups } : b)) };
     latest.current = next;
-    if (savingOff.current) return;
-    const timer = setTimeout(() => api.saveBoards(next).catch(() => {}), 500);
+    const timer = setTimeout(save, 500);
     return () => clearTimeout(timer);
   }, [nodes, saved]);
 
@@ -642,24 +653,30 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
   // the tray, a notification and a second launch (`espalier <folder>`) send events; ones sent while the window was
   // being rebuilt wait in Rust until the page asks for them
   const [focusAsked, setFocusAsked] = useState(0);
-  useEffect(() => {
-    if (!saved) return;
-    const handle = (name: string, payload: unknown) => {
-      if (name === "open-folder") void actions.openRepoGroup(String(payload));
+  const early = useRef<[string, unknown][]>([]);
+  const handler = useRef<(name: string, payload: unknown) => void>(() => {});
+  handler.current = (name, payload) => {
+      if (!saved) early.current.push([name, payload]);
+      else if (name === "open-folder") void actions.openRepoGroup(String(payload));
       else if (name === "focus-worktree") {
         pendingFocus.request(String(payload));
         setFocusAsked((n) => n + 1);
       } else if (name === "open-palette") setPanel("repos");
-    };
+  };
+  useEffect(() => {
+    if (saved) early.current.splice(0).forEach(([name, payload]) => handler.current(name, payload));
+  }, [saved === null]);
+  useEffect(() => {
+    const handle = (name: string, payload: unknown) => handler.current(name, payload);
     api.takeOpenRequest().then((path) => void (path && handle("open-folder", path)));
     api.takePendingEvents().then((events) => events.forEach(([name, payload]) => handle(name, payload)), () => {});
     const stops = ["open-folder", "focus-worktree", "open-palette"].map((name) => listen(name, (e) => handle(name, e.payload)));
     // a folder dropped on the window opens its repo group
     stops.push(getCurrentWebview().onDragDropEvent((e) => {
-      if (e.payload.type === "drop") e.payload.paths.forEach((p) => void actions.openRepoGroup(p));
+      if (e.payload.type === "drop") e.payload.paths.forEach((p) => handle("open-folder", p));
     }));
     return () => stops.forEach((stop) => void stop.then((f) => f()));
-  }, [saved === null, actions]);
+  }, []);
 
   // a worktree asked for before the board and the tracker were loaded is shown once they are
   const trackerReady = useTrackerReady();
@@ -668,14 +685,20 @@ function Canvas({ theme, choice, setTheme }: { theme: "dark" | "light"; choice: 
     if (path) actions.focusWorktree(path);
   }, [focusAsked, saved === null, trackerReady]);
 
-  // the first close to the tray says where the app went, then hides the window
+  // closing saves the last edits first; the first close to the tray (`payload`) also says where the app went
   useEffect(() => {
     let hiding = false;
-    const stop = listen("close-requested", () => {
+    const stop = listen<boolean>("close-requested", async ({ payload }) => {
       if (hiding) return;
       hiding = true;
-      toast.note("Espalier is still running in the tray. Quit from the tray menu.");
-      setTimeout(() => void api.hideWindow().catch(() => {}).finally(() => (hiding = false)), 2500);
+      const saving = save();
+      if (payload) {
+        toast.note("Espalier is still running in the tray. Quit from the tray menu.");
+        await new Promise((done) => setTimeout(done, 2500));
+      }
+      await saving;
+      await api.hideWindow().catch(() => {});
+      hiding = false;
     });
     return () => void stop.then((f) => f());
   }, []);

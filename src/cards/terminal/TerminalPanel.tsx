@@ -7,6 +7,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { useBoard } from "../../board/context";
+import { settingsNow, useSettings } from "../../board/settings";
 import { Icon } from "../../ui/Icon";
 import { attach, closeTerminal, resize, send } from "./termStore";
 
@@ -19,6 +20,7 @@ function colours(el: HTMLElement) {
 /** The shell for card `cardId`, started in `worktree`. With `onHide`, a button hides the panel. */
 export function TerminalPanel({ cardId, worktree, onHide }: { cardId: string; worktree: string; onHide?: () => void }) {
   const { theme } = useBoard();
+  const [{ scrollback }] = useSettings();
   const box = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const [ended, setEnded] = useState(false);
@@ -30,8 +32,10 @@ export function TerminalPanel({ cardId, worktree, onHide }: { cardId: string; wo
       fontFamily: getComputedStyle(el).getPropertyValue("--mono").trim() || "monospace",
       fontSize: 12,
       cursorBlink: true,
-      scrollback: 5000,
+      scrollback: settingsNow().scrollback,
       theme: colours(el),
+      // programs pick their own colours, and some are too faint on one of the themes
+      minimumContrastRatio: 4.5,
     });
     const fit = new FitAddon();
     t.loadAddon(fit);
@@ -78,6 +82,10 @@ export function TerminalPanel({ cardId, worktree, onHide }: { cardId: string; wo
     });
     return () => cancelAnimationFrame(frame);
   }, [theme]);
+
+  useEffect(() => {
+    if (term.current) term.current.options.scrollback = scrollback;
+  }, [scrollback]);
 
   const restart = () => void closeTerminal(cardId).then(() => setRun((n) => n + 1));
 

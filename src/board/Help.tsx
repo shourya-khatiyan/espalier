@@ -6,6 +6,7 @@ import readme from "../../README.md?raw";
 import { Button, Dialog, IconButton, Popover } from "../ui/kit";
 import { Icon } from "../ui/Icon";
 import { KIND_ICON } from "./needs";
+import { Guide } from "./Guide";
 import { markTip } from "./prefs";
 
 const CARDS: [keyof typeof KIND_ICON, string, string][] = [
@@ -71,7 +72,7 @@ export function Help({ trigger, open, onOpenChange, onAllKeys }: {
       </Popover>
       {guide && (
         <Dialog title="Espalier guide" open onClose={() => setGuide(false)} size="md">
-          <div className="guide">{readme}</div>
+          <Guide text={readme} />
         </Dialog>
       )}
     </>

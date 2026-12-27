@@ -9,7 +9,7 @@ import { markTip, usePrefs } from "../board/prefs";
 import { nextTip } from "../board/tips";
 import { TipCallout } from "../board/Help";
 import { cardsIn } from "./logic/cardsIn";
-import { closeTerminal } from "./terminal/termStore";
+import { closeTerminal, hasShell, shellKey } from "./terminal/termStore";
 import * as api from "../api";
 import type { Branch, Card, WorktreeSummary, WtState as State } from "../types";
 import { useBoard } from "../board/context";
@@ -27,6 +27,7 @@ import { useSettings } from "../board/settings";
 import { cardNeeds, KIND_NAME, reportChanged, statePill, useReportNeeds } from "../board/needs";
 import { useFetchError } from "../board/useBackground";
 import { ago } from "../ui/ago";
+import { Drawn } from "../board/Drawn";
 
 /** The folder as people say it: the main folder's own name, others relative to the main folder's parent. */
 function folderName(path: string, main: string | undefined): string {
@@ -40,11 +41,12 @@ function folderName(path: string, main: string | undefined): string {
 const baseName = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
 
 /** A worktree row's tooltip: what its badges mean, then its last commit. */
-function rowTip(s: WorktreeSummary, idle: boolean, idleMinutes: number): string {
+function rowTip(s: WorktreeSummary, idle: boolean, idleMinutes: number, onBoard: boolean): string {
   const parts = [
     s.worktree.is_main && "Original checkout: the folder the repository was cloned into",
     idle && `No file changes for ${idleMinutes} minutes`,
     s.changed > 0 && `${s.changed} changed file${s.changed === 1 ? "" : "s"}`,
+    onBoard && "Has a Changes card on this board",
     s.ahead > 0 && `${s.ahead} to push`,
     s.behind > 0 && `${s.behind} to pull`,
     s.last_commit ? `Last commit: ${s.last_commit}` : s.worktree.path,
@@ -142,17 +144,22 @@ export function WorktreeCard({ card }: { card: Card }) {
   const idle = (path: string) => activity.idle(path, now, idleMinutes * 60_000);
 
   /** Deletes a linked worktree's folder (its branch stays). Its terminals end first so Windows lets
-   * go of the folder; the cards working in it close once it is gone. */
+   * go of the folder; the cards working in it close once it is gone. A Changes spot stays, as it moves on
+   * to another worktree by itself, but its shell in this folder ends. */
   const removeWorktree = async (s: WorktreeSummary, name: string) => {
     const w = s.worktree;
     if (s.changed > 0) {
       toast.fail(`"${name}" has ${s.changed} uncommitted or new file${s.changed === 1 ? "" : "s"}`, "Commit, stash or discard them before deleting it");
       return;
     }
-    const closing = cardsIn(flow.getNodes().filter(isCardNode).map((n) => n.data.card), w.path).filter((c) => c.id !== card.id);
+    const cards = flow.getNodes().filter(isCardNode).map((n) => n.data.card);
+    const closing = cardsIn(cards, w.path).filter((c) => c.id !== card.id && !c.spot);
+    const spotShells = cards.filter((c) => c.spot).map((c) => shellKey(c, w.path));
+    const running = (await Promise.all(spotShells.map(hasShell))).some(Boolean);
     const listed = closing.map((c) => `${KIND_NAME[c.kind]}${c.kind === "terminal" ? ` · ${c.repoName}` : ""}`);
+    if (running) listed.push("The terminal opened here from the Changes spot");
     if (!(await confirm(removeWorktreeConfirm(w.path, name, listed)))) return;
-    await Promise.all(closing.map((c) => closeTerminal(c.id)));
+    await Promise.all([...closing.map((c) => c.id), ...spotShells].map(closeTerminal));
     if (await run("Deleting", () => api.removeWorktree(card.repoPath, w.path))) closing.forEach((c) => removeCard(c.id));
   };
   const terminal = useCardTerminal(card, main, "Terminal in the main folder");
@@ -191,6 +198,7 @@ export function WorktreeCard({ card }: { card: Card }) {
         )}
       </div>
       <div className="card-body nodrag nowheel">
+        <Drawn>
         {creating && (
           <NewWorktree
             repoPath={card.repoPath}
@@ -211,17 +219,17 @@ export function WorktreeCard({ card }: { card: Card }) {
           const free = branchList.filter((b) => !b.checked_out_at);
           return (
             <div key={w.path} className={`wt${inSpot === w.path ? " in-spot" : ""}`}>
-              <Tooltip label={rowTip(s, idle(w.path), idleMinutes)}>
+              <Tooltip label={rowTip(s, idle(w.path), idleMinutes, onBoard.has(w.path))}>
               <button type="button" className="wt-open" disabled={w.missing} onClick={() => openChanges(s)} aria-label={`Open changes of ${name}`}>
                 <Icon name="ci-git-branch" />
                 <span>
                   <span className="b">{name}</span>
                   <span className="f">
-                    {folderName(w.path, main)}
+                    <span className="folder">{folderName(w.path, main)}</span>
                     {w.is_main && <span className="here">Original checkout</span>}
                     {w.locked && <span className="here">locked</span>}
                     {w.missing && <span className="here bad">folder missing</span>}
-                    {onBoard.has(w.path) && <span className="onboard"><i aria-hidden />on board</span>}
+                    {onBoard.has(w.path) && <span className="onboard"><i aria-hidden /><span className="word">on board</span></span>}
                   </span>
                 </span>
                 <span className="right num">
@@ -265,6 +273,7 @@ export function WorktreeCard({ card }: { card: Card }) {
             </div>
           );
         })}
+        </Drawn>
       </div>
       {terminal.panel}
     </>

@@ -1,5 +1,6 @@
 /** Shells of cards, kept by card id. A shell runs in the Rust side and outlives its panel and even the
  * window: the Rust side keeps its recent output, and a panel that attaches again replays it. */
+import { useSyncExternalStore } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 
 /** Kept output joined into one piece, without the questions a terminal answers (cursor position,
@@ -30,6 +31,17 @@ export const shellKey = (card: { id: string; spot?: boolean }, folder: string) =
 /** True while card `cardId` has a running shell. */
 export const isRunning = (cardId: string) => Boolean(sessions.get(cardId) && !sessions.get(cardId)!.ended);
 
+/** Called when a shell starts or ends. */
+const watchers = new Set<() => void>();
+const changed = () => watchers.forEach((w) => w());
+const watch = (w: () => void) => (watchers.add(w), () => void watchers.delete(w));
+
+/** `isRunning`, kept up to date in a component. */
+export const useRunning = (cardId: string) => useSyncExternalStore(watch, () => isRunning(cardId));
+
+/** True when the Rust side still runs a shell for the card, also one started before the window was rebuilt. */
+export const hasShell = (cardId: string) => invoke<boolean>("term_running", { cardId });
+
 /** Connects a panel to the card's shell. A shell still running in the Rust side (panel shown again,
  * or the window rebuilt) is re-attached and its recent output replayed into `view`; otherwise a new
  * one starts in `worktree`. Returns the call that disconnects the panel (the shell keeps running). */
@@ -37,6 +49,7 @@ export function attach(cardId: string, worktree: string, cols: number, rows: num
   const old = sessions.get(cardId);
   const s: Session = old && !old.ended ? old : { id: Promise.resolve(0), ended: false };
   sessions.set(cardId, s);
+  changed();
   s.view = view;
   const output = new Channel<ArrayBuffer | number[]>();
   // output that arrives before the replay is held, so the screen stays in order
@@ -47,6 +60,7 @@ export function attach(cardId: string, worktree: string, cols: number, rows: num
     // an empty message means the shell ended
     else if (!data.length) {
       s.ended = true;
+      changed();
       s.view?.ended();
     } else if (s.view) s.view.write(data);
     // nobody is showing this terminal: answer "where is the cursor?" so the console does not wait forever
@@ -63,6 +77,7 @@ export function attach(cardId: string, worktree: string, cols: number, rows: num
   });
   s.id.then(() => resize(cardId, cols, rows), (e) => {
     s.ended = true;
+    changed();
     s.view?.write(new TextEncoder().encode(`\r\n${String(e?.message ?? e)}\r\n`));
     s.view?.ended();
   });
@@ -91,6 +106,7 @@ export async function closeTerminal(cardId: string) {
     const s = sessions.get(k)!;
     sessions.delete(k);
     s.ended = true;
+    changed();
     // a shell still starting is ended once it has started
     await s.id.catch(() => 0);
   }

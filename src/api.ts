@@ -145,7 +145,7 @@ export const prChecks = (repo: string, number: number) => invoke<CheckRun[]>("pr
 /** Events (`focus-worktree`, `open-palette`, `open-folder`) sent while the window was being rebuilt
  * from the tray. Call once the page listens, and handle each as if it had just arrived. */
 export const takePendingEvents = () => invoke<[string, unknown][]>("take_pending_events");
-/** Hides the window to the tray after the one-time note, and remembers the note was shown. */
+/** Finishes a close once the boards are saved: hides the window to the tray, or quits when that setting is off. */
 export const hideWindow = () => invoke<void>("hide_window");
 /** Why the saved hotkey could not be taken at start, or null when it works. */
 export const hotkeyError = () => invoke<string | null>("hotkey_error");
